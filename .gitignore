@@ -1,0 +1,9 @@
+.claude/settings.local.json
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+.DS_Store
+.env*
+/shots/

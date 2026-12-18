@@ -1,0 +1,266 @@
+# MacMon stories
+
+Source: `docs/BRIEF.md`. No reference app, so `Screens:` names the snapshot pages
+that show each story. Priority from the user: CPU and memory first.
+
+Snapshot pages: `window` (main window, light + dark), `window-expanded` (one group
+open), `popover` (menu bar popover), `menubar` (menu bar label variants),
+`settings`. Snapshot mode uses a fixed set of seed samples (Safari, Xcode, Slack,
+Music, Finder, WindowServer, kernel_task and a few helpers), with CPU and memory
+values only, because those are all the app measures in M1 to M4.
+
+---
+
+## M1 Core loop: see which app uses CPU and memory
+
+### S-001 Sample every process's CPU and memory
+As the user, I want MacMon to read CPU time and memory footprint for every process
+cheaply, so the numbers are right and MacMon stays light.
+Screens: none (engine)
+Acceptance:
+- [unit] The sampler lists pids with `proc_listpids` and reads `proc_pid_rusage`
+  (`ri_user_time + ri_system_time`, `ri_phys_footprint`) and never starts `ps` or `top`.
+- [unit] CPU % = delta CPU time / delta wall time × 100, per process. A new pid
+  shows 0 % on its first tick, never a spike.
+- [unit] A pid that exits between list and read is skipped without an error.
+- [unit] Sample buffers are reused between ticks (no growth over 1,000 ticks in a test).
+- [manual] With the window open at a 2 s refresh, MacMon uses under 1 % CPU and under 40 MB of memory in Activity Monitor.
+Status: todo
+
+### S-002 Group processes under the app they belong to
+As the user, I see Chrome's renderers and helpers counted as "Chrome", not as 30 rows.
+Screens: none (engine)
+Depends: S-001
+Acceptance:
+- [unit] A process whose executable path is inside `X.app/` belongs to the outermost
+  `X.app` (so `Chrome Helper (Renderer).app` inside `Google Chrome.app` → Google Chrome).
+- [unit] A process with no app bundle goes up its parent chain to the first ancestor
+  that has one; if none (launchd children, daemons) it belongs to the "System" group.
+- [unit] Group CPU % and memory are the sum of their processes.
+- [unit] The app name and icon come from the bundle (`NSWorkspace` icon cached per bundle path, loaded once).
+Status: todo
+
+### S-003 See the apps that use the most, in the main window
+As the user, I open MacMon and see one row per app: icon, name, CPU %, memory,
+with a small bar for each, sorted by CPU.
+Screens: window
+Depends: S-002
+Acceptance:
+- [snap] Each row shows the app icon (20 pt), name, CPU % to one decimal, and memory in MB/GB, with a thin bar under or beside each number.
+- [snap] Rows are sorted by CPU, highest first; looks right in light and dark.
+- [self] Rows update on every tick without the list jumping: a row moves only when its rank changes.
+- [manual] Scrolling the list while it updates stays smooth.
+UX:
+- Flow: launch MacMon, or menu bar > Open MacMon -> window shows Totals and the App list, sorted by CPU -> rows update in place each tick
+- Surface: the main window, one page, no sidebar (a place people come back to; one list needs no sidebar)
+- States: first tick shows Memory and "–" for CPU (S-019); hundreds of processes collapse into ~40 App rows; long names truncate in the middle with the full name in a tooltip; an app that quits fades out
+- Words: column headers "App", "CPU", "Memory"; values "12.4 %", "1.3 GB", "640 MB"; window title "MacMon"
+- Access: arrow keys move the selection; VoiceOver reads a row as "Safari, CPU 12.4 percent, Memory 1.3 gigabytes"; bars are decorative (hidden from VoiceOver), the number carries the meaning
+Status: todo
+
+### S-004 Sort the list by CPU or memory
+As the user, I click the "CPU" or "Memory" column header (or use View > Sort by
+in the menu) to sort by it.
+Screens: window
+Depends: S-003
+Acceptance:
+- [snap] The active sort is visible (header highlight or selected segment).
+- [self] Choosing Memory reorders rows by memory, highest first.
+- [unit] The sort choice is saved and comes back after a relaunch.
+UX:
+- Flow: click the "CPU" or "Memory" column header, or View > Sort by > CPU (⌘1) / Memory (⌘2) -> list reorders, highest first -> clicking again does nothing (always descending; simpler than toggling)
+- Surface: inline, column headers (change one value on screen); no extra toolbar control
+- States: the active header shows in the accent color with a down chevron
+- Words: menu "Sort by" with "CPU" and "Memory"; header tooltip "Sort by CPU, highest first (⌘1)"
+- Access: ⌘1 / ⌘2; VoiceOver reads the header as "CPU, sorted, highest first"
+Status: todo
+
+### S-005 See system totals at the top of the window
+As the user, I see total CPU use and memory used out of installed memory, with memory pressure, above the app list.
+Screens: window
+Depends: S-001
+Acceptance:
+- [snap] A header shows "CPU 23 %" and "Memory 14.2 of 32 GB" with a bar each.
+- [unit] Total CPU comes from `host_processor_info` / `host_statistics` deltas; memory used = active + wired + compressed pages.
+- [snap] The memory bar turns yellow under warning pressure and red under critical pressure; otherwise it uses the accent color.
+UX:
+- Flow: always visible above the list; nothing to click
+- Surface: inline header in the window (information that needs no action)
+- States: under Warning or Critical memory pressure, the label "Memory pressure: Warning" appears next to the bar, so color is never the only signal
+- Words: "CPU 23 %", "Memory 14.2 of 32 GB"; tooltip on memory "Memory pressure: Normal"
+- Access: VoiceOver reads "Total CPU 23 percent" and "Memory 14.2 of 32 gigabytes used, pressure normal"
+Status: todo
+
+### S-006 Keep MacMon in the menu bar with total CPU %
+As the user, closing the window leaves MacMon running: the menu bar shows its icon and the total CPU %. Clicking it, then "Open MacMon", brings the window back.
+Screens: menubar
+Depends: S-005
+Acceptance:
+- [snap] The menu bar label shows a small symbol plus "23%" in monospaced digits, so the width does not change as the number changes.
+- [self] Closing the main window does not quit the app; the Dock icon goes away while no window is open.
+- [self] "Open MacMon" in the menu reopens and focuses the window; "Quit MacMon" quits.
+UX:
+- Flow: ⌘W or the red button closes the window -> MacMon stays in the menu bar -> click the menu bar item -> Open MacMon (⌘O) -> window comes back with its last size and position; Quit MacMon (⌘Q) ends it
+- Surface: menu bar menu in M1 (a few commands); it becomes the popover in S-013
+- States: the first time the window closes, no alert; the menu bar item is the explanation
+- Words: "Open MacMon", "Settings…" (from M4), "Quit MacMon"; label "23%"
+- Access: VoiceOver reads the menu bar item as "MacMon, CPU 23 percent"
+Status: todo
+
+### S-007 Use almost nothing while hidden
+As the user, I want MacMon to cost nearly nothing when I'm not looking at it.
+Screens: none (engine)
+Depends: S-001, S-006
+Acceptance:
+- [unit] With no window or popover visible, each tick makes one host CPU call and no per-process sampling.
+- [unit] When the window or popover opens, per-process sampling starts on the next tick; it stops when both are hidden.
+- [unit] The timer uses a tolerance of at least 10 % of the interval so macOS can coalesce wakeups.
+- [manual] Hidden in the menu bar, MacMon shows 0.0–0.2 % CPU in Activity Monitor and a low energy impact.
+Status: todo
+
+---
+
+## M2 Inspect: look inside an app and act on it
+
+### S-008 Expand an app to see its processes
+As the user, I click the disclosure arrow on an app row to see its processes, each with name, pid, CPU % and memory.
+Screens: window-expanded
+Depends: S-003
+Acceptance:
+- [snap] Child rows are indented, smaller, without icons, sorted by the same metric.
+- [self] An expanded group stays expanded across ticks and re-sorts.
+Status: todo
+
+### S-009 Quit an app from its row
+As the user, I right-click an app row and choose "Quit", or select it and press Command-Delete, to ask the app to quit.
+Screens: window
+Depends: S-003
+Acceptance:
+- [self] "Quit" calls `NSRunningApplication.terminate()`; the row disappears within two ticks once the app has quit.
+- [snap] The context menu shows Quit, Force Quit, Show in Finder.
+- [manual] "Quit" on the System group is not available.
+Status: todo
+
+### S-010 Force quit a process
+As the user, I right-click a process row and choose "Force Quit…", confirm, and it is killed.
+Screens: window-expanded
+Depends: S-008
+Acceptance:
+- [self] A confirmation alert names the process and pid; Force Quit sends SIGKILL, Cancel does nothing.
+- [self] A process MacMon may not kill shows "You don't have permission to quit this process." instead of failing silently.
+Status: todo
+
+### S-011 Find an app by name
+As the user, I type in the toolbar search field to filter the list to matching apps or processes.
+Screens: window
+Depends: S-003
+Acceptance:
+- [snap] Typing "saf" leaves only Safari; a group with a matching process stays visible and expands.
+- [self] Command-F focuses the search field; Escape clears it.
+Status: todo
+
+### S-012 Hide or show system processes
+As the user, I choose whether daemons and other processes without an app appear as a "System" group.
+Screens: window
+Depends: S-002
+Acceptance:
+- [snap] With the option off, the System group is gone; system totals in the header still count everything.
+- [unit] The choice is saved.
+Status: todo
+
+---
+
+## M3 Menu bar: check without opening the window
+
+### S-013 See totals and the top apps in a menu bar popover
+As the user, I click the menu bar item and get a small panel with CPU and memory totals and the top 5 apps by CPU.
+Screens: popover
+Depends: S-006, S-003
+Acceptance:
+- [snap] The panel shows the two total bars, then 5 rows (icon, name, CPU %, memory) and an "Open MacMon" button, in light and dark.
+- [self] The panel updates live while open and stops per-process sampling when closed (see S-007).
+Status: todo
+
+### S-014 Switch the top list between CPU and memory in the popover
+As the user, I flip the popover's list between "CPU" and "Memory" with a small segmented control.
+Screens: popover
+Depends: S-013
+Acceptance:
+- [snap] The control sits above the list; the choice is remembered.
+Status: todo
+
+### S-015 Show a sparkline in the menu bar instead of a number
+As the user, I can choose a tiny CPU graph of the last 30 ticks instead of the number.
+Screens: menubar
+Depends: S-006
+Acceptance:
+- [snap] The sparkline is 32 pt wide, template-tinted, and readable on light and dark menu bars.
+- [unit] It is drawn from a fixed 30-value ring buffer; no allocation per tick.
+Status: todo
+
+---
+
+## M4 Settings and polish
+
+### S-016 Change settings in a small Settings window
+As the user, I open Settings (Command-,) and change: refresh interval (1 / 2 / 5 s), menu bar display (Icon and CPU % / Sparkline / Icon only), number of apps in the popover (3 / 5 / 10), show system processes, launch at login.
+Screens: settings
+Depends: S-006, S-012, S-013, S-015
+Acceptance:
+- [snap] One form page, grouped, native controls, light and dark.
+- [self] Each change applies at once, without a restart.
+- [self] Launch at login uses `SMAppService.mainApp` and reflects its real status.
+Status: todo
+
+### S-017 Color only what is under heavy load
+As the user, an app using over 50 % CPU or over 2 GB of memory stands out; everything else stays calm.
+Screens: window, popover
+Depends: S-003
+Acceptance:
+- [snap] Bars use the accent color normally, orange above the threshold, red above 90 % CPU / 4 GB.
+- [snap] Colors are never the only signal: the number is also shown in semibold.
+Status: todo
+
+### S-018 Have a real app icon
+Screens: window, menubar
+Acceptance:
+- [snap] The Liquid Glass icon shows in the Dock and Finder; the menu bar uses a matching template symbol.
+Status: todo
+
+### S-019 See a calm loading state on first open
+Screens: window
+Depends: S-003
+Acceptance:
+- [snap] Before the second tick (no CPU deltas yet) the rows show memory and "–" for CPU, not 0 %.
+Status: todo
+
+---
+
+## M5 Disk and network (later milestone, after CPU and memory are solid)
+
+### S-020 See disk read and write per app
+Depends: S-002
+Acceptance:
+- [unit] Bytes/s come from `ri_diskio_bytesread` / `ri_diskio_byteswritten` deltas.
+- [snap] Optional Disk column, hidden by default, can be turned on in the column header menu.
+Status: todo
+
+### S-021 See network in and out
+Depends: S-005
+Acceptance:
+- [unit] System totals from interface counters (`getifaddrs` `if_data`); per app only if a public API is found (research first).
+- [snap] Network totals appear in the header when turned on.
+Status: todo
+
+---
+
+## Later
+- History graphs over hours or days, export
+- GPU, temperature, fan, battery
+- Alerts when an app crosses a limit
+- CLI / MCP for agents
+
+## Dropped
+- Accounts, sync, sharing: one-user local app.
+- Per-user / per-thread views from Activity Monitor: adds noise; grouping by app is the point.
+- Process sampling with `ps`/`top`: too expensive for the low-resource goal.

@@ -89,6 +89,8 @@ enum SelfTest {
             let t = monitor.totals
             check("totals have CPU", t.cpuPercent.map { (0...100).contains($0) } ?? false)
             check("memory used is below installed memory", t.memoryUsed > 0 && t.memoryUsed <= t.memoryTotal)
+            // S-020
+            check("totals have GPU", t.gpuPercent.map { (0...100).contains($0) } ?? false)
 
             // S-007: hidden, ticks do no per-process sampling.
             monitor.windowVisible = false
@@ -98,10 +100,11 @@ enum SelfTest {
 
             // S-013: the open panel samples every process; closed, it stops.
             let panelStart = monitor.processTicks
+            StatusItemController.shared.ignoresOutsideClicks = true
             StatusItemController.shared.showPanel()
             try? await Task.sleep(for: .seconds(monitor.interval + 1))
             check("the open panel updates live", StatusItemController.shared.panelShown && monitor.processTicks > panelStart,
-                  "shown=\(StatusItemController.shared.panelShown), ticks \(panelStart) -> \(monitor.processTicks) (a click anywhere closes the panel: don't click during the run)")
+                  "shown=\(StatusItemController.shared.panelShown), ticks \(panelStart) -> \(monitor.processTicks) closed by: \(StatusItemController.shared.lastCloseReason)")
             // S-014: the panel's sort is its own and is remembered.
             let savedPanelSort = monitor.panelSortKey, windowSort = monitor.sortKey
             monitor.panelSortKey = savedPanelSort == .cpu ? .memory : .cpu
@@ -110,6 +113,7 @@ enum SelfTest {
                     && monitor.sortKey == windowSort)
             monitor.panelSortKey = savedPanelSort
             StatusItemController.shared.togglePanel()
+            StatusItemController.shared.ignoresOutsideClicks = false
             try? await Task.sleep(for: .seconds(0.5))
             let panelEnd = monitor.processTicks
             try? await Task.sleep(for: .seconds(monitor.interval + 0.5))

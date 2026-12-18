@@ -25,10 +25,10 @@ struct MacMonApp: App {
                 .themed()
                 .noInitialFocus()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 520, minHeight: 360)
+                .frame(minWidth: 680, minHeight: 360)
                 .modifier(StartOnce(monitor: monitor))
         }
-        .defaultSize(width: 680, height: 600)
+        .defaultSize(width: 760, height: 600)
         // Always open at launch: startup (sampling, the menu bar item) runs
         // when this window first appears. A window closed at quit would
         // otherwise stay closed, and MacMon would start without a menu bar item.

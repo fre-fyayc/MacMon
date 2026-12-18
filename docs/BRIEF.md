@@ -59,7 +59,7 @@ when something is under heavy load.
 ## Not in version one
 - GPU per app and network (next milestone, after CPU and memory are solid); disk later
 - History graphs over hours or days, and exporting data
-- GPU, temperature, fan and battery sensors
+- Temperature, fan and battery sensors
 - Alerts or notifications when an app goes over a limit
 
 ## Design plan

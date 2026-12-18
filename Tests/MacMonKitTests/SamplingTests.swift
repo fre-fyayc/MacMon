@@ -125,3 +125,24 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     #expect(ring.values == (6...35).map(Double.init))
     #expect(ring.storageAddress == address)
 }
+
+// MARK: - S-020, S-022 GPU
+
+@Test func gpuCreatorNames() {
+    #expect(GPUSampler.pid(fromCreator: "pid 409, WindowServer") == 409)
+    #expect(GPUSampler.pid(fromCreator: "pid 1, launchd") == 1)
+    #expect(GPUSampler.pid(fromCreator: "kernel") == nil)
+}
+
+@Test func gpuUtilizationAndPerProcess() {
+    let gpu = GPUSampler()
+    if let use = gpu.utilization() {
+        #expect((0...100).contains(use))
+    }
+    #expect(gpu.perProcess().isEmpty)  // the first call has nothing to compare with
+    usleep(500_000)
+    let shares = gpu.perProcess()
+    #expect(shares.values.allSatisfy { (0...100).contains($0) })
+    // WindowServer draws the screen, so it has a GPU client on any Mac with a display.
+    #expect(!gpu.gpuTimes().isEmpty)
+}

@@ -75,6 +75,7 @@ enum SeedData {
         let seed = loading ? samples.map { var p = $0; p.cpuPercent = nil; return p } : samples
         monitor.show(seed: AppGrouping.group(seed),
                      totals: SystemTotals(cpuPercent: loading ? nil : 61.2, memoryUsed: 14 * gb + 200 * mb,
-                                          memoryTotal: 32 * gb, pressure: .normal))
+                                          memoryTotal: 32 * gb, pressure: .normal,
+                                          gpuPercent: loading ? nil : 23.0))
     }
 }

@@ -55,7 +55,9 @@ private struct ForceQuitAlert: ViewModifier {
 
 struct TotalsHeader: View {
     let totals: SystemTotals
-    /// The menu bar panel stacks the two totals, with its narrower 16 pt inset.
+    /// Each total's width in the window; the panel stretches them.
+    private var totalWidth: CGFloat? { stacked ? nil : 192 }
+    /// The menu bar panel stacks the totals, with its narrower 16 pt inset.
     var stacked = false
 
     var body: some View {
@@ -65,17 +67,27 @@ struct TotalsHeader: View {
                   value: Format.cpu(totals.cpuPercent),
                   fraction: (totals.cpuPercent ?? 0) / 100,
                   load: LoadLevel.totalCPU(totals.cpuPercent),
-                  accessibility: "Total CPU \(Format.cpu(totals.cpuPercent))")
+                  accessibility: "Total CPU \(Format.cpu(totals.cpuPercent))",
+                  width: totalWidth)
                 .gridProbe("cpu", area: "totals", edge: nil)
             Total(title: "Memory",
                   value: "\(Format.gigabytes(totals.memoryUsed)) of \(Format.gigabytes(totals.memoryTotal, digits: 0)) GB",
                   fraction: totals.memoryTotal == 0 ? 0 : Double(totals.memoryUsed) / Double(totals.memoryTotal),
                   load: LoadLevel(totals.pressure),
                   note: totals.pressure == .normal ? nil : "Memory pressure: \(pressureName)",
-                  accessibility: "Memory \(Format.gigabytes(totals.memoryUsed)) of \(Format.gigabytes(totals.memoryTotal, digits: 0)) gigabytes used, pressure \(pressureName.lowercased())")
+                  accessibility: "Memory \(Format.gigabytes(totals.memoryUsed)) of \(Format.gigabytes(totals.memoryTotal, digits: 0)) gigabytes used, pressure \(pressureName.lowercased())",
+                  width: totalWidth)
                 .help("Memory pressure: \(pressureName)")
                 .gridProbe("memory", area: "totals", edge: nil)
+            Total(title: "GPU",
+                  value: Format.cpu(totals.gpuPercent),
+                  fraction: (totals.gpuPercent ?? 0) / 100,
+                  load: LoadLevel.totalCPU(totals.gpuPercent),
+                  accessibility: "Total GPU \(Format.cpu(totals.gpuPercent))",
+                  width: totalWidth)
+                .gridProbe("gpu", area: "totals", edge: nil)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, stacked ? Space.lg : Space.margin)
         .padding(.vertical, Space.lg)
         .gridArea("totals", inset: stacked ? Space.lg : Space.margin)
@@ -98,6 +110,8 @@ private struct Total: View {
     let load: LoadLevel
     var note: String?
     let accessibility: String
+    /// Fixed in the window, so the bars sit on the grid at any window width.
+    var width: CGFloat?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
@@ -112,7 +126,8 @@ private struct Total: View {
             }
             Meter(fraction: fraction, tint: LoadColor.of(load), height: 8)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(width: width, alignment: .leading)
+        .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)
     }

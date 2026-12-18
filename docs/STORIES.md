@@ -290,7 +290,7 @@ Acceptance:
 UX:
 - Words: "GPU", value "13,0 %", "–" when the Mac doesn't report it. VoiceOver "Total GPU 13,0 %".
 - Load colors like the Mac's total CPU: 70 % high, 90 % critical.
-Status: todo
+Status: done
 
 ### S-022 See GPU per app and sort by it
 As the user, I see which app uses the GPU, and sort by it.

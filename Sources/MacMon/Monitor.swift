@@ -79,6 +79,8 @@ final class Monitor {
     }
 
     @ObservationIgnored private let processes = ProcessSampler()
+    /// GPU use (S-020, S-022), read only with the per-process samples.
+    @ObservationIgnored private let gpu = GPUSampler()
     /// For the window: CPU since the last window tick.
     @ObservationIgnored private let system = SystemSampler()
     /// For the menu bar: CPU averaged over the last 5 s.
@@ -156,6 +158,7 @@ final class Monitor {
     private func resumeDetail() {
         let primed = processes.sample()
         var totals = system.sample()
+        totals.gpuPercent = gpu.utilization()
         // S-019: on first open, show the apps at once with their memory and
         // "–" for CPU, instead of a spinner. CPU needs a second reading.
         if apps.isEmpty {
@@ -173,7 +176,8 @@ final class Monitor {
         processTicks += 1
         let samples = processes.sample()
         var groups = AppGrouping.group(samples, sortedBy: sortKey)
-        let now = system.sample()
+        var now = system.sample()
+        now.gpuPercent = gpu.utilization()
         // Processes MacMon can't read still use CPU. Give what is left over to System.
         if let total = now.cpuPercent {
             let readable = groups.reduce(0) { $0 + ($1.cpuPercent ?? 0) }

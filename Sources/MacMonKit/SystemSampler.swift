@@ -4,16 +4,20 @@ public enum MemoryPressure: Int, Sendable {
     case normal = 1, warning = 2, critical = 4
 }
 
-/// The whole Mac's CPU and memory, shown above the list and in the menu bar.
+/// The whole Mac's CPU, memory, and GPU, shown above the list and in the menu bar.
 public struct SystemTotals: Sendable, Equatable {
     /// 0–100; `nil` on the first call.
     public var cpuPercent: Double?
     public var memoryUsed: UInt64
     public var memoryTotal: UInt64
     public var pressure: MemoryPressure
+    /// 0–100; `nil` when the Mac doesn't report it (S-020). Set by the app from `GPUSampler`.
+    public var gpuPercent: Double?
 
-    public init(cpuPercent: Double?, memoryUsed: UInt64, memoryTotal: UInt64, pressure: MemoryPressure) {
+    public init(cpuPercent: Double?, memoryUsed: UInt64, memoryTotal: UInt64, pressure: MemoryPressure,
+                gpuPercent: Double? = nil) {
         self.cpuPercent = cpuPercent
+        self.gpuPercent = gpuPercent
         self.memoryUsed = memoryUsed
         self.memoryTotal = memoryTotal
         self.pressure = pressure

@@ -103,7 +103,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func watchForDismiss() {
         stopWatchingForDismiss()
         if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: { _ in
-            MainActor.assumeIsolated { StatusItemController.shared.closePanel() }
+            MainActor.assumeIsolated {
+                guard !StatusItemController.shared.ignoresOutsideClicks else { return }
+                StatusItemController.shared.closePanel(because: "a click in another app")
+            }
         }) {
             eventMonitors.append(global)
         }
@@ -117,7 +120,10 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         resignToken = NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
         ) { _ in
-            MainActor.assumeIsolated { StatusItemController.shared.closePanel() }
+            MainActor.assumeIsolated {
+                guard !StatusItemController.shared.ignoresOutsideClicks else { return }
+                StatusItemController.shared.closePanel(because: "MacMon lost focus")
+            }
         }
     }
 
@@ -134,17 +140,26 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard popover.isShown else { return true }
         if event.type == .keyDown {
             guard event.keyCode == 53 else { return true }
-            closePanel()
+            closePanel(because: "Escape")
             return false
         }
         if let window = event.window, window !== panelWindow, window.level == .normal {
-            closePanel()
+            closePanel(because: "a click in a MacMon window")
         }
         return true
     }
 
-    func closePanel() {
-        if popover.isShown { popover.performClose(nil) }
+    /// The self-test sets this, so the person's own clicks on the Mac don't
+    /// close the panel in the middle of a check.
+    var ignoresOutsideClicks = false
+
+    /// Why the panel last closed itself; the self-test prints it.
+    private(set) var lastCloseReason = ""
+
+    func closePanel(because reason: String = "asked") {
+        guard popover.isShown else { return }
+        lastCloseReason = reason
+        popover.performClose(nil)
     }
 
     /// Snapshot mode: light or dark. Otherwise the panel follows the menu bar.

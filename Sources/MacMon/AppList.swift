@@ -14,6 +14,10 @@ final class ListState {
     var search = ""
     /// Set by Edit > Find (⌘F); the search field takes focus and resets it.
     var findRequested = false
+    /// Waiting for the Force Quit alert (S-010).
+    var forceQuit: AppActions.ForceQuitTarget?
+    /// A problem to show in an alert, like a missing permission.
+    var problem: String?
 
     func toggle(_ appID: String) {
         if expanded.contains(appID) { expanded.remove(appID) } else { expanded.insert(appID) }

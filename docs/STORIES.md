@@ -153,7 +153,7 @@ UX:
 - Flow: right-click an app row > Quit, or select it and press ⌘⌫ -> the app is asked to quit (it may ask to save) -> its row leaves within two refreshes
 - Surface: context menu + Edit-style command in the app's "App" menu (an action on the selection)
 - States: Quit is disabled for System and for apps macOS doesn't list as running apps; an app that refuses keeps its row, no error
-- Words: "Quit", "Force Quit…", "Show in Finder"; menu "App" with "Quit Safari" (⌘⌫), "Force Quit Safari…" (⌥⌘⌫), "Show in Finder" (⇧⌘R)
+- Words: "Quit", "Force Quit…", "Show in Finder"; menu "Apps" with "Quit App" (⌘⌫), "Force Quit…" (⌥⌘⌫), "Show in Finder" (⇧⌘R). Generic titles on purpose: a title with the app's name would rebuild the menu on every refresh.
 - Access: works on the selected row from the keyboard
 Status: done (context menu not in snapshots: check by hand)
 
@@ -170,7 +170,7 @@ UX:
 - States: no permission -> alert "You don't have permission to quit “launchd”." with OK
 - Words: title "Force Quit “Google Chrome Helper”?", message "Unsaved changes in this process will be lost. Process 1234.", buttons "Force Quit" (destructive) and "Cancel"
 - Access: the default button is Cancel (Return and Escape both cancel); Force Quit needs a click or Tab then Space, so it never happens by accident
-Status: todo
+Status: done (alert not in snapshots: check by hand)
 
 ### S-011 Find an app by name
 As the user, I type in the toolbar search field to filter the list to matching apps or processes.

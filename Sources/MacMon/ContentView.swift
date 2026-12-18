@@ -12,6 +12,33 @@ struct ContentView: View {
             AppTable()
         }
         .windowVisibility { monitor.windowVisible = $0 }
+        .modifier(ForceQuitAlert())
+    }
+}
+
+/// "Force Quit “Safari”?" Cancel is the default button, so Return and
+/// Escape never kill anything; Force Quit needs a click (S-010).
+private struct ForceQuitAlert: ViewModifier {
+    @Environment(ListState.self) private var state
+
+    func body(content: Content) -> some View {
+        @Bindable var state = state
+        content
+            .alert("Force Quit “\(state.forceQuit?.name ?? "")”?",
+                   isPresented: Binding { state.forceQuit != nil } set: { if !$0 { state.forceQuit = nil } },
+                   presenting: state.forceQuit) { target in
+                Button("Cancel", role: .cancel) {}
+                    .keyboardShortcut(.defaultAction)
+                Button("Force Quit", role: .destructive) {
+                    if let problem = AppActions.forceQuit(target) { state.problem = problem }
+                }
+            } message: { target in
+                Text(target.message)
+            }
+            .alert(state.problem ?? "",
+                   isPresented: Binding { state.problem != nil } set: { if !$0 { state.problem = nil } }) {
+                Button("OK", role: .cancel) {}
+            }
     }
 }
 

@@ -48,6 +48,21 @@ enum SelfTest {
                 check("System can't be quit", AppActions.runningApp(system) == nil)
             }
 
+            // S-010: Force Quit kills a process at once.
+            let sleeper = Process()
+            sleeper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+            sleeper.arguments = ["60"]
+            if (try? sleeper.run()) != nil {
+                let target = AppActions.ForceQuitTarget(name: "sleep", pid: sleeper.processIdentifier, app: nil)
+                let problem = AppActions.forceQuit(target)
+                sleeper.waitUntilExit()
+                check("Force Quit kills a process", problem == nil && sleeper.terminationReason == .uncaughtSignal)
+            }
+            // launchd (pid 1) belongs to root: a clear message, not silence.
+            let refused = AppActions.forceQuit(AppActions.ForceQuitTarget(name: "launchd", pid: 1, app: nil))
+            check("Force Quit explains a missing permission", refused == "You don't have permission to quit “launchd”.",
+                  refused ?? "nil")
+
             // S-004
             monitor.sortKey = .memory
             let byMemory = monitor.apps

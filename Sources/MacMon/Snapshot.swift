@@ -46,7 +46,7 @@ enum Snapshot {
                 for style in MenuBarStyle.allCases {
                     for dark in [false, true] {
                         let path = "\(dir)/menubar-\(style.rawValue)-\(dark ? "dark" : "light").png"
-                        try? StatusItemController.shared.snapshot(style, dark: dark)?.write(to: URL(fileURLWithPath: path))
+                        try? MenuBarLabel.preview(style, dark: dark)?.write(to: URL(fileURLWithPath: path))
                         print("SNAPSHOT \(path)")
                     }
                 }

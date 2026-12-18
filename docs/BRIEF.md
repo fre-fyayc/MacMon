@@ -61,3 +61,19 @@ when something is under heavy load.
 - History graphs over hours or days, and exporting data
 - GPU, temperature, fan and battery sensors
 - Alerts or notifications when an app goes over a limit
+
+## Design plan
+1. **Archetype**: menu bar item + one main window + Settings window. No sidebar: navigation is one level.
+2. **Information architecture**: one page, "Apps": totals header, then the app list. Expanding an app (M2) shows its processes inline; no second page.
+3. **Command map**:
+   | Action | Where | Shortcut |
+   | --- | --- | --- |
+   | Sort by CPU / Memory | View > Sort by, column headers | ⌘1 / ⌘2 |
+   | Open MacMon | menu bar item menu | ⌘O (no documents, so ⌘O is free) |
+   | Settings… | app menu, menu bar item menu | ⌘, |
+   | Close window (keeps running) | Window menu, red button | ⌘W |
+   | Quit MacMon | app menu, menu bar item menu | ⌘Q |
+   | Find (M2) | toolbar search, Edit > Find | ⌘F |
+   | Quit app / Force Quit… (M2) | row context menu | ⌘⌫ / ⌥⌘⌫ |
+4. **Empty states**: the list is never empty after the first second; before it, a small spinner (only while the window is visible). A search with no match (M2) shows `ContentUnavailableView.search`.
+5. **Feeling**: calm. Numbers in monospaced digits that don't jump, rows that move only when their rank changes, no animation on updates, color only for load or pressure.

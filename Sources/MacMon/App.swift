@@ -17,7 +17,8 @@ struct MacMonApp: App {
     @State private var monitor = Monitor()
 
     var body: some Scene {
-        Window("MacMon", id: "main") {
+        // The title names the content (Apps); the Window menu lists it the same way.
+        Window("Apps", id: "main") {
             ContentView()
                 .environment(monitor)
                 .themed()
@@ -27,10 +28,14 @@ struct MacMonApp: App {
                 .modifier(StartOnce(monitor: monitor))
         }
         .defaultSize(width: 680, height: 600)
+        // Always open at launch: startup (sampling, the menu bar item) runs
+        // when this window first appears. A window closed at quit would
+        // otherwise stay closed, and MacMon would start without a menu bar item.
+        .defaultLaunchBehavior(.presented)
+        .restorationBehavior(.disabled)
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandMenu("View") {}
             CommandGroup(after: .toolbar) {
                 Picker("Sort by", selection: Binding { monitor.sortKey } set: { monitor.sortKey = $0 }) {
                     Text("CPU").tag(SortKey.cpu).keyboardShortcut("1")

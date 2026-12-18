@@ -26,7 +26,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .fitsContent()
-        .frame(width: 480)
+        .frame(width: 520)
     }
 }
 

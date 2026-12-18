@@ -151,6 +151,7 @@ private struct SortHeader: View {
     let title: String
     let key: SortKey
     let shortcut: String
+    @State private var hovering = false
 
     var body: some View {
         let active = monitor.sortKey == key
@@ -161,13 +162,15 @@ private struct SortHeader: View {
                 Text(title)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
-                    .opacity(active ? 1 : 0)
+                    // Hover shows where a click would sort; never shifts the layout.
+                    .opacity(active ? 1 : hovering ? 0.5 : 0)
             }
             .frame(width: 72, alignment: .trailing)
-            .foregroundStyle(active ? Palette.accentText : .secondary)
+            .foregroundStyle(active ? Palette.accentText : hovering ? .primary : .secondary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .help("Sort by \(title), highest first (\(shortcut))")
         .accessibilityLabel(active ? "\(title), sorted, highest first" : title)
     }

@@ -12,6 +12,9 @@
 - Views: `ContentView` (totals header, search, alerts), `AppList.swift` (rows: formats `ListRules` output into `Equatable` row models, fixed-height stack, no Table), `AppActions.swift` (quit, force quit, Finder, the Apps menu), `SettingsView`.
 - Agent hooks in the app target by design: `SelfTest` (`--selftest`), `Snapshot` (`APP_SNAPSHOT`), `SeedData` (`APP_SEED`), `APP_CLOSE_WINDOW` for `tools/measure.sh`.
 
+## Metrics
+- `SortKey` (MacMonKit) is the list of metrics, in column order: CPU, Memory, GPU. It gives each metric's value, bar fraction, and load level; `Metrics.swift` adds its title, shortcut, and text. Rows hold one `MetricCell` per metric, and the columns, the sort menu, the panel switch, and the rows loop over `SortKey.allCases`. A new metric is one case plus its title and text.
+
 ## Rules
 - Cost first: anything that runs per tick is measured with `tools/measure.sh`.
 - Nothing updates or animates while the window is hidden and the panel is closed.

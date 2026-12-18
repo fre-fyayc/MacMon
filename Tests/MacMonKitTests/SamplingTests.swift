@@ -222,3 +222,22 @@ private func listApps() -> [AppGroup] {
     #expect(ListRules.top(apps, by: .cpu, count: 2, showSystem: true).map(\.name) == ["Safari", "Terminal"])
     #expect(ListRules.top(apps, by: .cpu, count: 5, showSystem: false).count == 2)
 }
+
+// MARK: - Metrics
+
+@Test func metricsValuesBarsAndLoads() {
+    let gb: UInt64 = 1 << 30
+    let app = AppGroup(id: "/Applications/X.app", name: "X", bundlePath: "/Applications/X.app",
+                       cpuPercent: 30, memory: 4 * gb, gpuPercent: nil, processes: [])
+    #expect(SortKey.cpu.value(of: app) == 30)
+    #expect(SortKey.memory.value(of: app) == Double(4 * gb))
+    #expect(SortKey.gpu.value(of: app) == nil)
+    #expect(SortKey.cpu.fraction(30, memoryTotal: 0) == 0.3)
+    #expect(SortKey.memory.fraction(Double(4 * gb), memoryTotal: 16 * gb) == 0.25)
+    #expect(SortKey.gpu.fraction(nil, memoryTotal: 16 * gb) == 0)
+    #expect(SortKey.cpu.load(of: app, memoryTotal: 16 * gb) == .high)
+    #expect(SortKey.memory.load(of: app, memoryTotal: 16 * gb) == .critical)
+    var system = app
+    system.id = AppGroup.systemID
+    #expect(SortKey.cpu.load(of: system, memoryTotal: 16 * gb) == .normal)
+}

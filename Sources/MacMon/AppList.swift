@@ -50,44 +50,27 @@ struct AppRowModel: Equatable {
     let app: AppGroup
     let name: String
     let processCount: Int
-    let cpuText: String
-    let cpuBar: CGFloat
-    let cpuLoad: LoadLevel
-    let memoryText: String
-    let memoryBar: CGFloat
-    let memoryLoad: LoadLevel
-    let gpuText: String
-    let gpuBar: CGFloat
-    let gpuLoad: LoadLevel
+    /// One per metric, in `SortKey.allCases` order.
+    let cells: [MetricCell]
     let striped: Bool
     let expanded: Bool
     let selected: Bool
 
     /// Only what is drawn; the samples inside `app` change every tick.
     static func == (a: Self, b: Self) -> Bool {
-        a.id == b.id && a.name == b.name && a.processCount == b.processCount
-            && a.cpuText == b.cpuText && a.cpuBar == b.cpuBar && a.cpuLoad == b.cpuLoad
-            && a.memoryText == b.memoryText && a.memoryBar == b.memoryBar && a.memoryLoad == b.memoryLoad
-            && a.gpuText == b.gpuText && a.gpuBar == b.gpuBar && a.gpuLoad == b.gpuLoad
+        a.id == b.id && a.name == b.name && a.processCount == b.processCount && a.cells == b.cells
             && a.striped == b.striped && a.expanded == b.expanded && a.selected == b.selected
     }
 }
 
 struct ProcessRowModel: Equatable {
     let process: ProcessSample
-    let cpuText: String
-    let cpuBar: CGFloat
-    let memoryText: String
-    let memoryBar: CGFloat
-    let gpuText: String
-    let gpuBar: CGFloat
+    let cells: [MetricCell]
     let selected: Bool
 
     static func == (a: Self, b: Self) -> Bool {
         a.process.pid == b.process.pid && a.process.name == b.process.name
-            && a.cpuText == b.cpuText && a.cpuBar == b.cpuBar
-            && a.memoryText == b.memoryText && a.memoryBar == b.memoryBar
-            && a.gpuText == b.gpuText && a.gpuBar == b.gpuBar && a.selected == b.selected
+            && a.cells == b.cells && a.selected == b.selected
     }
 }
 
@@ -98,34 +81,20 @@ extension ListRow {
     @MainActor
     static func build(apps: [AppGroup], memoryTotal total: UInt64, state: ListState, showSystem: Bool) -> [ListRow] {
         let query = ListQuery(search: state.search, showSystem: showSystem, expanded: state.expanded)
-        func fraction(_ bytes: UInt64) -> Double { total == 0 ? 0 : Double(bytes) / Double(total) }
         var rows: [ListRow] = []
         for (index, visible) in ListRules.visible(apps, query: query, name: AppInfo.name(for:)).enumerated() {
             let app = visible.app
             rows.append(.app(AppRowModel(
                 id: app.id, app: app, name: visible.name,
                 processCount: app.processes.count,
-                cpuText: Format.cpu(app.cpuPercent),
-                cpuBar: Meter.points((app.cpuPercent ?? 0) / 100),
-                cpuLoad: app.isSystem ? .normal : LoadLevel.cpu(app.cpuPercent),
-                memoryText: Format.memory(app.memory),
-                memoryBar: Meter.points(fraction(app.memory)),
-                memoryLoad: app.isSystem ? .normal : LoadLevel.memory(app.memory, of: total),
-                gpuText: Format.cpu(app.gpuPercent),
-                gpuBar: Meter.points((app.gpuPercent ?? 0) / 100),
-                gpuLoad: LoadLevel.cpu(app.gpuPercent),
+                cells: SortKey.allCases.map { $0.cell(app, memoryTotal: total) },
                 striped: !index.isMultiple(of: 2),
                 expanded: visible.open,
                 selected: state.selection == RowID.app(app.id))))
             for p in visible.processes {
                 rows.append(.process(ProcessRowModel(
                     process: p,
-                    cpuText: Format.cpu(p.cpuPercent),
-                    cpuBar: Meter.points((p.cpuPercent ?? 0) / 100),
-                    memoryText: Format.memory(p.memory),
-                    memoryBar: Meter.points(fraction(p.memory)),
-                    gpuText: Format.cpu(p.gpuPercent),
-                    gpuBar: Meter.points((p.gpuPercent ?? 0) / 100),
+                    cells: SortKey.allCases.map { $0.cell(p, memoryTotal: total) },
                     selected: state.selection == RowID.process(p.pid))))
             }
         }
@@ -220,12 +189,10 @@ struct AppTable: View {
             Text("App")
                 .padding(.leading, Self.disclosure)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            SortHeader(title: "CPU", key: .cpu, shortcut: "⌘1")
-                .frame(width: Self.numberColumn, alignment: .leading)
-            SortHeader(title: "Memory", key: .memory, shortcut: "⌘2")
-                .frame(width: Self.numberColumn, alignment: .leading)
-            SortHeader(title: "GPU", key: .gpu, shortcut: "⌘3")
-                .frame(width: Self.numberColumn, alignment: .leading)
+            ForEach(SortKey.allCases, id: \.self) { key in
+                SortHeader(key: key)
+                    .frame(width: Self.numberColumn, alignment: .leading)
+            }
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(.secondary)
@@ -237,9 +204,9 @@ struct AppTable: View {
 /// A column header that sorts the list by its column, highest first (S-004).
 private struct SortHeader: View {
     @Environment(Monitor.self) private var monitor
-    let title: String
     let key: SortKey
-    let shortcut: String
+    private var title: String { key.title }
+    private var shortcut: String { "⌘" + String(key.shortcut.character) }
     @State private var hovering = false
 
     var body: some View {
@@ -275,10 +242,10 @@ private struct AppRow: View, Equatable {
             Disclosure(open: row.expanded, visible: row.processCount > 1, appID: row.id)
             AppNameCell(row: row)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            NumberCell(text: row.cpuText, bar: row.cpuBar, load: row.cpuLoad)
-                .help(row.app.isSystem ? "Includes processes MacMon can't read without admin rights." : "")
-            NumberCell(text: row.memoryText, bar: row.memoryBar, load: row.memoryLoad)
-            NumberCell(text: row.gpuText, bar: row.gpuBar, load: row.gpuLoad)
+            ForEach(Array(zip(SortKey.allCases, row.cells)), id: \.0) { key, cell in
+                NumberCell(cell: cell)
+                    .help(key == .cpu && row.app.isSystem ? "Includes processes MacMon can't read without admin rights." : "")
+            }
         }
         .padding(.horizontal, Space.margin)
         .frame(height: AppTable.rowHeight)
@@ -287,7 +254,7 @@ private struct AppRow: View, Equatable {
         .onTapGesture { ListState.shared.selection = RowID.app(row.id) }
         .contextMenu { AppActionsMenu(app: row.app) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText), GPU \(row.gpuText)"
+        .accessibilityLabel("\(row.name), \(SortKey.spoken(row.cells))"
             + (row.processCount > 1 ? ", \(row.processCount) processes, \(row.expanded ? "open" : "closed")" : ""))
         .accessibilityAddTraits(row.selected ? .isSelected : [])
     }
@@ -310,9 +277,9 @@ private struct ProcessRow: View, Equatable {
             // Indented past the chevron and the app icon.
             .padding(.leading, AppTable.disclosure + Space.xl + Space.sm)
             .frame(maxWidth: .infinity, alignment: .leading)
-            NumberCell(text: row.cpuText, bar: row.cpuBar)
-            NumberCell(text: row.memoryText, bar: row.memoryBar)
-            NumberCell(text: row.gpuText, bar: row.gpuBar)
+            ForEach(Array(zip(SortKey.allCases, row.cells)), id: \.0) { _, cell in
+                NumberCell(cell: cell)
+            }
         }
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -323,7 +290,7 @@ private struct ProcessRow: View, Equatable {
         .onTapGesture { ListState.shared.selection = RowID.process(row.process.pid) }
         .contextMenu { ProcessActionsMenu(process: row.process) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.process.name), process \(row.process.pid), CPU \(row.cpuText), Memory \(row.memoryText), GPU \(row.gpuText)")
+        .accessibilityLabel("\(row.process.name), process \(row.process.pid), \(SortKey.spoken(row.cells))")
         .accessibilityAddTraits(row.selected ? .isSelected : [])
     }
 }
@@ -383,17 +350,15 @@ private struct AppNameCell: View {
 
 /// A number and its bar, in one fixed-width column.
 private struct NumberCell: View {
-    let text: String
-    let bar: CGFloat
-    var load: LoadLevel = .normal
+    let cell: MetricCell
 
     var body: some View {
         HStack(spacing: Space.sm) {
-            Text(text)
+            Text(cell.text)
                 .monospacedDigit()
-                .fontWeight(LoadColor.weight(load))
+                .fontWeight(LoadColor.weight(cell.load))
                 .frame(width: 72, alignment: .trailing)
-            Meter(filled: bar, tint: LoadColor.of(load), height: 4, width: Meter.rowWidth)
+            Meter(filled: cell.bar, tint: LoadColor.of(cell.load), height: 4, width: Meter.rowWidth)
                 .accessibilityHidden(true)
         }
         .frame(width: AppTable.numberColumn, alignment: .leading)

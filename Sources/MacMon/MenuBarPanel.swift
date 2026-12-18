@@ -22,9 +22,7 @@ struct MenuBarPanel: View {
                     Spacer()
                     // S-014: the switch sits above the list it sorts.
                     Picker("Sort top apps by", selection: $monitor.panelSortKey) {
-                        Text("CPU").tag(SortKey.cpu)
-                        Text("Memory").tag(SortKey.memory)
-                        Text("GPU").tag(SortKey.gpu)
+                        ForEach(SortKey.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -65,12 +63,7 @@ struct MenuBarPanel: View {
         return ListRules.top(monitor.apps, by: monitor.panelSortKey, count: monitor.panelCount, showSystem: monitor.showSystem)
             .map { app in
                 TopAppRow(id: app.id, app: app, name: AppInfo.name(for: app),
-                          cpuText: Format.cpu(app.cpuPercent),
-                          cpuLoad: app.isSystem ? .normal : LoadLevel.cpu(app.cpuPercent),
-                          memoryText: Format.memory(app.memory),
-                          memoryLoad: app.isSystem ? .normal : LoadLevel.memory(app.memory, of: total),
-                          gpuText: Format.cpu(app.gpuPercent),
-                          gpuLoad: LoadLevel.cpu(app.gpuPercent))
+                          cells: SortKey.allCases.map { $0.cell(app, memoryTotal: total) })
             }
     }
 }
@@ -79,17 +72,11 @@ struct TopAppRow: Identifiable, Equatable {
     let id: String
     let app: AppGroup
     let name: String
-    let cpuText: String
-    let cpuLoad: LoadLevel
-    let memoryText: String
-    let memoryLoad: LoadLevel
-    let gpuText: String
-    let gpuLoad: LoadLevel
+    /// One per metric, in `SortKey.allCases` order; the bars aren't drawn here.
+    let cells: [MetricCell]
 
     static func == (a: Self, b: Self) -> Bool {
-        a.id == b.id && a.name == b.name && a.cpuText == b.cpuText && a.cpuLoad == b.cpuLoad
-            && a.memoryText == b.memoryText && a.memoryLoad == b.memoryLoad
-            && a.gpuText == b.gpuText && a.gpuLoad == b.gpuLoad
+        a.id == b.id && a.name == b.name && a.cells == b.cells
     }
 }
 
@@ -132,15 +119,15 @@ struct TopAppLine: View, Equatable {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            number(row.cpuText, load: row.cpuLoad)
-            number(row.memoryText, load: row.memoryLoad)
-            number(row.gpuText, load: row.gpuLoad)
+            ForEach(Array(row.cells.enumerated()), id: \.offset) { _, cell in
+                number(cell.text, load: cell.load)
+            }
         }
         .padding(.horizontal, Space.lg)
         .frame(height: Self.height)
         .help(row.name)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText), GPU \(row.gpuText)")
+        .accessibilityLabel("\(row.name), \(SortKey.spoken(row.cells))")
     }
 
     private func number(_ text: String, load: LoadLevel) -> some View {

@@ -89,6 +89,10 @@ enum SelfTest {
             let t = monitor.totals
             check("totals have CPU", t.cpuPercent.map { (0...100).contains($0) } ?? false)
             check("memory used is below installed memory", t.memoryUsed > 0 && t.memoryUsed <= t.memoryTotal)
+            // S-022: after two readings, the System group (WindowServer draws the screen) has GPU.
+            monitor.tick()
+            check("GPU per app is measured", monitor.apps.contains { $0.gpuPercent != nil },
+                  "\(monitor.apps.filter { $0.gpuPercent != nil }.count) apps with GPU")
             // S-020
             check("totals have GPU", t.gpuPercent.map { (0...100).contains($0) } ?? false)
 

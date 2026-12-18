@@ -1,11 +1,11 @@
 import MacMonKit
 import SwiftUI
 
-/// The menu bar panel (S-013): the Mac's totals and the top 5 apps, so a
+/// The menu bar panel (S-013): the Mac's totals and the top apps, so a
 /// glance doesn't need the window. Per-process sampling runs only while it
 /// is open (`Monitor.panelOpen`).
 struct MenuBarPanel: View {
-    static let width: CGFloat = 320
+    static let width: CGFloat = 360
 
     @Environment(Monitor.self) private var monitor
     var openMain: () -> Void = {}
@@ -24,6 +24,7 @@ struct MenuBarPanel: View {
                     Picker("Sort top apps by", selection: $monitor.panelSortKey) {
                         Text("CPU").tag(SortKey.cpu)
                         Text("Memory").tag(SortKey.memory)
+                        Text("GPU").tag(SortKey.gpu)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
@@ -68,7 +69,9 @@ struct MenuBarPanel: View {
                           cpuText: Format.cpu(app.cpuPercent),
                           cpuLoad: app.isSystem ? .normal : LoadLevel.cpu(app.cpuPercent),
                           memoryText: Format.memory(app.memory),
-                          memoryLoad: app.isSystem ? .normal : LoadLevel.memory(app.memory, of: total))
+                          memoryLoad: app.isSystem ? .normal : LoadLevel.memory(app.memory, of: total),
+                          gpuText: Format.cpu(app.gpuPercent),
+                          gpuLoad: LoadLevel.cpu(app.gpuPercent))
             }
     }
 }
@@ -81,10 +84,13 @@ struct TopAppRow: Identifiable, Equatable {
     let cpuLoad: LoadLevel
     let memoryText: String
     let memoryLoad: LoadLevel
+    let gpuText: String
+    let gpuLoad: LoadLevel
 
     static func == (a: Self, b: Self) -> Bool {
         a.id == b.id && a.name == b.name && a.cpuText == b.cpuText && a.cpuLoad == b.cpuLoad
             && a.memoryText == b.memoryText && a.memoryLoad == b.memoryLoad
+            && a.gpuText == b.gpuText && a.gpuLoad == b.gpuLoad
     }
 }
 
@@ -129,12 +135,13 @@ struct TopAppLine: View, Equatable {
                 .frame(maxWidth: .infinity, alignment: .leading)
             number(row.cpuText, load: row.cpuLoad)
             number(row.memoryText, load: row.memoryLoad)
+            number(row.gpuText, load: row.gpuLoad)
         }
         .padding(.horizontal, Space.lg)
         .frame(height: Self.height)
         .help(row.name)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText)")
+        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText), GPU \(row.gpuText)")
     }
 
     private func number(_ text: String, load: LoadLevel) -> some View {
@@ -142,6 +149,6 @@ struct TopAppLine: View, Equatable {
             .monospacedDigit()
             .fontWeight(LoadColor.weight(load))
             .foregroundStyle(load == .normal ? AnyShapeStyle(.secondary) : AnyShapeStyle(LoadColor.of(load)))
-            .frame(width: 64, alignment: .trailing)
+            .frame(width: 60, alignment: .trailing)
     }
 }

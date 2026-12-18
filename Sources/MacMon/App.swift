@@ -47,6 +47,7 @@ struct MacMonApp: App {
                 Picker("Sort by", selection: Binding { monitor.sortKey } set: { monitor.sortKey = $0 }) {
                     Text("CPU").tag(SortKey.cpu).keyboardShortcut("1")
                     Text("Memory").tag(SortKey.memory).keyboardShortcut("2")
+                    Text("GPU").tag(SortKey.gpu).keyboardShortcut("3")
                 }
                 Toggle("Show System Processes", isOn: Binding { monitor.showSystem } set: { monitor.showSystem = $0 })
             }

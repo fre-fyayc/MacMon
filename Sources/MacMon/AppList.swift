@@ -56,6 +56,9 @@ struct AppRowModel: Equatable {
     let memoryText: String
     let memoryBar: CGFloat
     let memoryLoad: LoadLevel
+    let gpuText: String
+    let gpuBar: CGFloat
+    let gpuLoad: LoadLevel
     let striped: Bool
     let expanded: Bool
     let selected: Bool
@@ -65,6 +68,7 @@ struct AppRowModel: Equatable {
         a.id == b.id && a.name == b.name && a.processCount == b.processCount
             && a.cpuText == b.cpuText && a.cpuBar == b.cpuBar && a.cpuLoad == b.cpuLoad
             && a.memoryText == b.memoryText && a.memoryBar == b.memoryBar && a.memoryLoad == b.memoryLoad
+            && a.gpuText == b.gpuText && a.gpuBar == b.gpuBar && a.gpuLoad == b.gpuLoad
             && a.striped == b.striped && a.expanded == b.expanded && a.selected == b.selected
     }
 }
@@ -75,12 +79,15 @@ struct ProcessRowModel: Equatable {
     let cpuBar: CGFloat
     let memoryText: String
     let memoryBar: CGFloat
+    let gpuText: String
+    let gpuBar: CGFloat
     let selected: Bool
 
     static func == (a: Self, b: Self) -> Bool {
         a.process.pid == b.process.pid && a.process.name == b.process.name
             && a.cpuText == b.cpuText && a.cpuBar == b.cpuBar
-            && a.memoryText == b.memoryText && a.memoryBar == b.memoryBar && a.selected == b.selected
+            && a.memoryText == b.memoryText && a.memoryBar == b.memoryBar
+            && a.gpuText == b.gpuText && a.gpuBar == b.gpuBar && a.selected == b.selected
     }
 }
 
@@ -114,6 +121,9 @@ extension ListRow {
                 memoryText: Format.memory(app.memory),
                 memoryBar: Meter.points(fraction(app.memory)),
                 memoryLoad: app.isSystem ? .normal : LoadLevel.memory(app.memory, of: total),
+                gpuText: Format.cpu(app.gpuPercent),
+                gpuBar: Meter.points((app.gpuPercent ?? 0) / 100),
+                gpuLoad: LoadLevel.cpu(app.gpuPercent),
                 striped: !index.isMultiple(of: 2),
                 expanded: open && app.processes.count > 1,
                 selected: state.selection == RowID.app(app.id))))
@@ -126,6 +136,8 @@ extension ListRow {
                     cpuBar: Meter.points((p.cpuPercent ?? 0) / 100),
                     memoryText: Format.memory(p.memory),
                     memoryBar: Meter.points(fraction(p.memory)),
+                    gpuText: Format.cpu(p.gpuPercent),
+                    gpuBar: Meter.points((p.gpuPercent ?? 0) / 100),
                     selected: state.selection == RowID.process(p.pid))))
             }
         }
@@ -224,6 +236,8 @@ struct AppTable: View {
                 .frame(width: Self.numberColumn, alignment: .leading)
             SortHeader(title: "Memory", key: .memory, shortcut: "⌘2")
                 .frame(width: Self.numberColumn, alignment: .leading)
+            SortHeader(title: "GPU", key: .gpu, shortcut: "⌘3")
+                .frame(width: Self.numberColumn, alignment: .leading)
         }
         .font(.subheadline.weight(.medium))
         .foregroundStyle(.secondary)
@@ -276,6 +290,7 @@ private struct AppRow: View, Equatable {
             NumberCell(text: row.cpuText, bar: row.cpuBar, load: row.cpuLoad)
                 .help(row.app.isSystem ? "Includes processes MacMon can't read without admin rights." : "")
             NumberCell(text: row.memoryText, bar: row.memoryBar, load: row.memoryLoad)
+            NumberCell(text: row.gpuText, bar: row.gpuBar, load: row.gpuLoad)
         }
         .padding(.horizontal, Space.margin)
         .frame(height: AppTable.rowHeight)
@@ -284,7 +299,7 @@ private struct AppRow: View, Equatable {
         .onTapGesture { ListState.shared.selection = RowID.app(row.id) }
         .contextMenu { AppActionsMenu(app: row.app) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText)"
+        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText), GPU \(row.gpuText)"
             + (row.processCount > 1 ? ", \(row.processCount) processes, \(row.expanded ? "open" : "closed")" : ""))
         .accessibilityAddTraits(row.selected ? .isSelected : [])
     }
@@ -309,6 +324,7 @@ private struct ProcessRow: View, Equatable {
             .frame(maxWidth: .infinity, alignment: .leading)
             NumberCell(text: row.cpuText, bar: row.cpuBar)
             NumberCell(text: row.memoryText, bar: row.memoryBar)
+            NumberCell(text: row.gpuText, bar: row.gpuBar)
         }
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -319,7 +335,7 @@ private struct ProcessRow: View, Equatable {
         .onTapGesture { ListState.shared.selection = RowID.process(row.process.pid) }
         .contextMenu { ProcessActionsMenu(process: row.process) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(row.process.name), process \(row.process.pid), CPU \(row.cpuText), Memory \(row.memoryText)")
+        .accessibilityLabel("\(row.process.name), process \(row.process.pid), CPU \(row.cpuText), Memory \(row.memoryText), GPU \(row.gpuText)")
         .accessibilityAddTraits(row.selected ? .isSelected : [])
     }
 }

@@ -146,3 +146,21 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     // WindowServer draws the screen, so it has a GPU client on any Mac with a display.
     #expect(!gpu.gpuTimes().isEmpty)
 }
+
+@Test func gpuSumsPerAppAndSorts() {
+    func p(_ pid: Int32, _ path: String, gpu: Double?, responsible: Int32? = nil) -> ProcessSample {
+        ProcessSample(pid: pid, parentPID: 1, responsiblePID: responsible ?? pid, name: "p\(pid)", path: path,
+                      cpuPercent: 1, memory: 1, gpuPercent: gpu)
+    }
+    let web = "/System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.GPU.xpc/Contents/MacOS/GPU"
+    let groups = AppGrouping.group([
+        p(10, "/Applications/Safari.app/Contents/MacOS/Safari", gpu: 2),
+        p(11, web, gpu: 9, responsible: 10),
+        p(20, "/Applications/Notes.app/Contents/MacOS/Notes", gpu: nil),
+        p(30, "/Applications/Game.app/Contents/MacOS/Game", gpu: 40),
+    ], sortedBy: .gpu)
+    #expect(groups.map(\.name) == ["Game", "Safari", "Notes"])
+    #expect(groups[1].gpuPercent == 11)
+    #expect(groups[2].gpuPercent == nil)
+    #expect(groups[1].processes.first?.pid == 11)
+}

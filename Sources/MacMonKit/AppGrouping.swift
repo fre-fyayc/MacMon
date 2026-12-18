@@ -10,6 +10,8 @@ public struct AppGroup: Sendable, Equatable, Identifiable {
     /// Sum of the processes' CPU, 0–100; `nil` until at least one process has a value.
     public var cpuPercent: Double?
     public var memory: UInt64
+    /// Sum of the processes' GPU, 0–100; `nil` when none used the GPU (S-022).
+    public var gpuPercent: Double?
     public var processes: [ProcessSample]
 
     public static let systemID = "system"
@@ -17,7 +19,7 @@ public struct AppGroup: Sendable, Equatable, Identifiable {
 }
 
 public enum SortKey: String, Sendable, CaseIterable {
-    case cpu, memory
+    case cpu, memory, gpu
 }
 
 public enum AppGrouping {
@@ -69,8 +71,9 @@ public enum AppGrouping {
             let id = bundle ?? AppGroup.systemID
             var g = groups[id] ?? AppGroup(
                 id: id, name: bundle.map(name(forBundle:)) ?? "System",
-                bundlePath: bundle, cpuPercent: nil, memory: 0, processes: [])
+                bundlePath: bundle, cpuPercent: nil, memory: 0, gpuPercent: nil, processes: [])
             if let c = s.cpuPercent { g.cpuPercent = (g.cpuPercent ?? 0) + c }
+            if let gpu = s.gpuPercent { g.gpuPercent = min(100, (g.gpuPercent ?? 0) + gpu) }
             g.memory &+= s.memory
             g.processes.append(s)
             groups[id] = g
@@ -90,16 +93,22 @@ public enum AppGrouping {
     /// Highest first; ties broken by name so rows don't swap places between ticks.
     static func order(_ key: SortKey) -> (AppGroup, AppGroup) -> Bool {
         { a, b in
-            let (x, y) = key == .cpu ? (a.cpuPercent ?? -1, b.cpuPercent ?? -1)
-                                     : (Double(a.memory), Double(b.memory))
+            let (x, y) = switch key {
+            case .cpu: (a.cpuPercent ?? -1, b.cpuPercent ?? -1)
+            case .memory: (Double(a.memory), Double(b.memory))
+            case .gpu: (a.gpuPercent ?? -1, b.gpuPercent ?? -1)
+            }
             return x != y ? x > y : a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
     }
 
     static func order(_ key: SortKey) -> (ProcessSample, ProcessSample) -> Bool {
         { a, b in
-            let (x, y) = key == .cpu ? (a.cpuPercent ?? -1, b.cpuPercent ?? -1)
-                                     : (Double(a.memory), Double(b.memory))
+            let (x, y) = switch key {
+            case .cpu: (a.cpuPercent ?? -1, b.cpuPercent ?? -1)
+            case .memory: (Double(a.memory), Double(b.memory))
+            case .gpu: (a.gpuPercent ?? -1, b.gpuPercent ?? -1)
+            }
             return x != y ? x > y : a.pid < b.pid
         }
     }

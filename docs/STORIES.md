@@ -302,7 +302,7 @@ Acceptance:
 UX:
 - Words: column "GPU", sort item "GPU", panel switch "GPU". App load colors like CPU: 25 % / 50 %.
 - Cost: the GPU clients are read only while the window or the panel is open (~1.5 ms per read).
-Status: todo
+Status: done
 
 ### S-021 See network in and out
 Depends: S-005

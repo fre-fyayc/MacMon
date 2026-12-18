@@ -157,6 +157,7 @@ final class Monitor {
     /// prime the sampler now and show numbers half a second later.
     private func resumeDetail() {
         let primed = processes.sample()
+        _ = gpu.perProcess()
         var totals = system.sample()
         totals.gpuPercent = gpu.utilization()
         // S-019: on first open, show the apps at once with their memory and
@@ -174,7 +175,12 @@ final class Monitor {
 
     private func sampleEverything() {
         processTicks += 1
-        let samples = processes.sample()
+        var samples = processes.sample()
+        // S-022: each process's share of the GPU since the last tick.
+        let gpuShares = gpu.perProcess()
+        if !gpuShares.isEmpty {
+            for i in samples.indices { samples[i].gpuPercent = gpuShares[samples[i].pid] }
+        }
         var groups = AppGrouping.group(samples, sortedBy: sortKey)
         var now = system.sample()
         now.gpuPercent = gpu.utilization()

@@ -13,6 +13,9 @@ public struct ProcessSample: Sendable, Equatable, Identifiable {
     /// Share of the whole Mac's CPU, 0–100. `nil` on the first tick a
     /// process is seen, because there is no earlier CPU time to compare with.
     public var cpuPercent: Double?
+    /// Share of the GPU's time, 0–100 (S-022). Set by the app from
+    /// `GPUSampler`; `nil` for processes that never used the GPU.
+    public var gpuPercent: Double?
     /// Memory footprint in bytes, the number Activity Monitor calls "Memory".
     public var memory: UInt64
     /// The outermost `.app` that contains `path`, worked out once per process.
@@ -21,7 +24,9 @@ public struct ProcessSample: Sendable, Equatable, Identifiable {
     public var id: Int32 { pid }
 
     public init(pid: Int32, parentPID: Int32, responsiblePID: Int32, name: String,
-                path: String, cpuPercent: Double?, memory: UInt64, appBundle: String?? = nil) {
+                path: String, cpuPercent: Double?, memory: UInt64, appBundle: String?? = nil,
+                gpuPercent: Double? = nil) {
+        self.gpuPercent = gpuPercent
         self.appBundle = appBundle ?? AppGrouping.bundlePath(for: path)
         self.pid = pid
         self.parentPID = parentPID

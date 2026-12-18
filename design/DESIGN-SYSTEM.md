@@ -18,6 +18,8 @@ everything else is gray and the accent.
   | An app's CPU (share of the whole Mac) | 25 % | 50 % |
   | An app's memory (share of installed) | 10 % | 20 % |
   | The Mac's total CPU | 70 % | 90 % |
+  | An app's GPU | 25 % | 50 % |
+  | The Mac's total GPU | 70 % | 90 % |
   | Memory pressure | Warning | Critical |
 - The System row never gets a load color: its CPU includes an estimate for processes MacMon can't read.
 - `Surface.stripe` for every other list row. Nothing else gets a background.

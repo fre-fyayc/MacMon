@@ -268,7 +268,7 @@ Status: done
 Screens: window, menubar
 Acceptance:
 - [snap] The Liquid Glass icon shows in the Dock and Finder; the menu bar uses a matching template symbol.
-Status: todo
+Status: done
 
 ### S-019 See a calm loading state on first open
 Screens: window

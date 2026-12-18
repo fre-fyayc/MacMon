@@ -211,7 +211,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         case .numbers: label(cpu: cpuText, memory: memoryText)
         case .cpuOnly: label(cpu: cpuText, memory: nil)
         case .graph: label(graph: history, memory: memoryText)
-        case .iconOnly: label(cpu: nil, memory: nil)
+        case .iconOnly: Self.appGlyph
         }
         // A fixed width per style: the menu bar never has to lay its items out again.
         let width = ceil(image.size.width) + 8
@@ -246,7 +246,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         case .numbers: label(cpu: "61%", memory: "44%")
         case .cpuOnly: label(cpu: "61%", memory: nil)
         case .graph: label(graph: ring, memory: "44%")
-        case .iconOnly: label(cpu: nil, memory: nil)
+        case .iconOnly: Self.appGlyph
         }
         let pad: CGFloat = 8
         let size = NSSize(width: template.size.width + pad * 2, height: template.size.height + pad * 2)
@@ -265,6 +265,28 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return nil }
         return rep.representation(using: .png, properties: [:])
     }
+
+    /// "Icon only" (S-016, S-018): the app icon's three load bars as a
+    /// template image, drawn by hand like the icon (no SF Symbol). Never changes.
+    static let appGlyph: NSImage = {
+        let size = NSSize(width: 18, height: Metrics.shared.height)
+        let image = NSImage(size: size, flipped: false) { _ in
+            let bar: CGFloat = 3, gap: CGFloat = 2
+            let top = (size.height + 3 * bar + 2 * gap) / 2
+            for (i, filled) in [0.82, 0.56, 0.32].enumerated() {
+                let y = top - CGFloat(i + 1) * bar - CGFloat(i) * gap
+                let track = NSRect(x: 1, y: y, width: size.width - 2, height: bar)
+                NSColor.black.withAlphaComponent(0.35).setFill()
+                NSBezierPath(roundedRect: track, xRadius: bar / 2, yRadius: bar / 2).fill()
+                NSColor.black.setFill()
+                let fill = NSRect(x: 1, y: y, width: (size.width - 2) * filled, height: bar)
+                NSBezierPath(roundedRect: fill, xRadius: bar / 2, yRadius: bar / 2).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }()
 
     /// Fonts, symbols, and sizes for the label, measured once.
     private struct Metrics {

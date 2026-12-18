@@ -38,7 +38,7 @@ everything else is gray and the accent.
 - CPU with one decimal ("12,4 %"), "–" before the first reading. Memory in MB below 1 GB, then GB with one decimal. Formatting lives in `Format`.
 
 ## Menu bar item
-- One cached template bitmap per value (StatusItem.swift): gauge + CPU %, memory chip + memory %. Fixed width. The menu bar tints it; never draw it in color.
+- One cached template bitmap per value (StatusItem.swift): gauge + CPU %, memory chip + memory %; or CPU only, the CPU graph, or "Icon only": the app icon's three bars drawn by hand (`appGlyph`). Fixed width per style. The menu bar tints it; never draw it in color.
 
 ## Cost rules (part of the design)
 - No GeometryReader in list rows: give `Meter` a fixed width.

@@ -107,7 +107,7 @@ UX:
 - States: the first time the window closes, no alert; the menu bar item is the explanation
 - Words: "Open MacMon", "Settings…", "Quit MacMon"; label "23%  44%" with a gauge and a memory chip
 - Access: VoiceOver reads the menu bar item as "MacMon, CPU 23%, Memory 44%"
-Status: doing (built; check by hand: Dock icon hides on close, Open MacMon brings the window back)
+Status: done (manual check passed 2026-12-18)
 
 ### S-007 Use almost nothing while hidden
 As the user, I want MacMon to cost nearly nothing when I'm not looking at it.

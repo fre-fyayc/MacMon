@@ -239,7 +239,7 @@ Depends: S-006
 Acceptance:
 - [snap] The sparkline is 32 pt wide, template-tinted, and readable on light and dark menu bars.
 - [unit] It is drawn from a fixed 30-value ring buffer; no allocation per tick.
-Status: todo
+Status: done
 
 ---
 

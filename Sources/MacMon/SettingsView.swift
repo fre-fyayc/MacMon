@@ -62,6 +62,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
 struct GeneralSettings: View {
     @Environment(Monitor.self) private var monitor
+    @AppStorage("menuBarStyle") private var menuBarStyle: MenuBarStyle = .numbers
 
     var body: some View {
         @Bindable var monitor = monitor
@@ -72,7 +73,17 @@ struct GeneralSettings: View {
                 Text("5 seconds").tag(5.0)
             }
         } footer: {
-            Text("How often the window updates. Less often uses less energy. The menu bar shows the Mac's total CPU and memory and updates every 5 seconds.")
+            Text("How often the window and the menu bar panel update. Less often uses less energy.")
+                .foregroundStyle(.secondary)
+        }
+        Section {
+            Picker("Menu bar shows", selection: $menuBarStyle) {
+                Text("CPU and memory in percent").tag(MenuBarStyle.numbers)
+                Text("CPU graph and memory in percent").tag(MenuBarStyle.graph)
+            }
+            .onChange(of: menuBarStyle) { _, style in StatusItemController.shared.style = style }
+        } footer: {
+            Text("The Mac's total CPU and memory, updated every 5 seconds. The graph shows the last 2½ minutes of CPU.")
                 .foregroundStyle(.secondary)
         }
         Section {

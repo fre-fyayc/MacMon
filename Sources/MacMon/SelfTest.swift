@@ -119,6 +119,14 @@ enum SelfTest {
             let label = StatusItemController.shared.shownText
             check("menu bar shows CPU and memory", label.contains("CPU") && label.contains("Memory"), label)
 
+            // S-015: the graph style keeps the spoken text, and switching back restores numbers.
+            let status = StatusItemController.shared
+            let savedStyle = status.style
+            status.style = .graph
+            monitor.menuBarTick()
+            check("the menu bar graph keeps its spoken text", status.shownText.contains("CPU"), status.shownText)
+            status.style = savedStyle
+
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)
         }

@@ -1,5 +1,11 @@
 import AppKit
+import MacMonKit
 import SwiftUI
+
+/// What the menu bar item shows next to the gauge (S-015).
+enum MenuBarStyle: String, CaseIterable {
+    case numbers, graph
+}
 
 /// The menu bar item: the Mac's total CPU and memory, as percentages (S-006).
 ///
@@ -96,24 +102,81 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.contentViewController = nil
     }
 
-    /// Changes the image only when a rounded value changes.
+    // MARK: The label
+
+    /// S-015: numbers, or a small CPU graph of the last 30 readings (2.5 minutes).
+    var style: MenuBarStyle = MenuBarStyle(rawValue: UserDefaults.standard.string(forKey: "menuBarStyle") ?? "") ?? .numbers {
+        didSet {
+            guard style != oldValue else { return }
+            UserDefaults.standard.set(style.rawValue, forKey: "menuBarStyle")
+            redraw()
+        }
+    }
+
+    static let graphWidth: CGFloat = 32
+    /// Kept in both styles, so switching to the graph shows history at once.
+    private var history = RingBuffer(capacity: 30)
+    private var lastCPU: Double?
+    private var lastMemory: Double?
+    /// What the current image shows; a new image only when this changes.
+    private var shownKey = ""
+
     func show(cpu: Double?, memory: Double?) {
-        let cpuText = cpu.map { "\(Int($0.rounded()))%" } ?? "–"
-        let memoryText = memory.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
+        if let cpu { history.append(cpu) }
+        lastCPU = cpu
+        lastMemory = memory
+        redraw()
+    }
+
+    private func redraw() {
+        let cpuText = Self.percent(lastCPU)
+        let memoryText = lastMemory.map { Self.percent($0 * 100) } ?? "–"
         let text = "CPU \(cpuText), Memory \(memoryText)"
-        guard text != shownText, let item, let button = item.button else { return }
-        shownText = text
-        let image = label(cpu: cpuText, memory: memoryText)
-        // A fixed width: the menu bar never has to lay its items out again.
+        let key = style == .numbers ? text : "graph|" + graphKey() + "|" + memoryText
+        guard let item, let button = item.button else { return }
+        if text != shownText {
+            shownText = text
+            button.setAccessibilityLabel("MacMon, \(text)")
+        }
+        guard key != shownKey else { return }
+        shownKey = key
+        let image = style == .numbers ? label(cpu: cpuText, memory: memoryText)
+                                      : label(graph: history, memory: memoryText)
+        // A fixed width per style: the menu bar never has to lay its items out again.
         let width = ceil(image.size.width) + 8
         if item.length != width { item.length = width }
         button.image = image
-        button.setAccessibilityLabel("MacMon, \(text)")
     }
 
+    private static func percent(_ value: Double?) -> String {
+        value.map { "\(Int($0.rounded()))%" } ?? "–"
+    }
+
+    /// The graph as whole pixels: an idle Mac draws the same picture, and
+    /// the menu bar isn't redrawn for it.
+    private func graphKey() -> String {
+        let levels = Double(Self.graphPixels)
+        var key = String.UnicodeScalarView()
+        for i in 0..<history.count {
+            let level = Int((min(100, max(0, history[i])) / 100 * levels).rounded())
+            key.append(Unicode.Scalar(UInt8(65 + level)))
+        }
+        return String(key)
+    }
+
+    /// Graph height in pixels at 2x.
+    private static var graphPixels: Int { Int(Metrics.shared.height - 2) * 2 }
+
     /// Snapshot mode: the label as it looks on a light or dark menu bar.
-    func snapshot(cpu: String, memory: String, dark: Bool) -> Data? {
-        let template = label(cpu: cpu, memory: memory)
+    func snapshot(cpu: String, memory: String, dark: Bool, graph: [Double]? = nil) -> Data? {
+        let template: NSImage
+        if let graph {
+            var ring = RingBuffer(capacity: 30)
+            graph.forEach { ring.append($0) }
+            template = label(graph: ring, memory: memory)
+        } else {
+            template = label(cpu: cpu, memory: memory)
+        }
         let pad: CGFloat = 8
         let size = NSSize(width: template.size.width + pad * 2, height: template.size.height + pad * 2)
         let image = NSImage(size: size, flipped: false) { rect in
@@ -132,28 +195,60 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         return rep.representation(using: .png, properties: [:])
     }
 
+    /// Fonts, symbols, and sizes for the label, measured once.
+    private struct Metrics {
+        @MainActor static let shared = Metrics()
+        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        let gauge: NSImage?
+        let chip: NSImage?
+        let iconWidth: CGFloat
+        let numberWidth: CGFloat
+        let height: CGFloat
+        let iconGap: CGFloat = 3
+        let partGap: CGFloat = 8
+
+        init() {
+            let config = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize - 1, weight: .regular)
+            func symbol(_ name: String) -> NSImage? {
+                NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+            }
+            gauge = symbol("gauge.with.dots.needle.33percent")
+            chip = symbol("memorychip")
+            iconWidth = ceil(max(gauge?.size.width ?? 0, chip?.size.width ?? 0))
+            // Each number gets the width of "100%", so the item never changes width.
+            numberWidth = ceil(NSAttributedString(string: "100%", attributes: [.font: font]).size().width)
+            height = ceil(max(gauge?.size.height ?? 0, chip?.size.height ?? 0,
+                              NSAttributedString(string: "0", attributes: [.font: font]).size().height))
+        }
+    }
+
     /// Gauge, CPU, memory chip, memory: rendered once into a 2x bitmap and kept.
     private func label(cpu: String, memory: String) -> NSImage {
         let key = cpu + "|" + memory
         if let cached = labels[key] { return cached }
         if labels.count > 400 { labels.removeAll() }
+        let m = Metrics.shared
+        let image = render(cpuWidth: m.numberWidth) { x in
+            self.drawNumber(cpu, rightEdge: x + m.numberWidth)
+        } memory: { memory }
+        labels[key] = image
+        return image
+    }
 
-        let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        let config = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize - 1, weight: .regular)
-        func symbol(_ name: String) -> NSImage? {
-            NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
-        }
-        let parts: [(NSImage?, String)] = [(symbol("gauge.with.dots.needle.33percent"), cpu),
-                                           (symbol("memorychip"), memory)]
-        // Each number gets the width of "100%", so the item never changes width.
-        let numberWidth = ceil(NSAttributedString(string: "100%", attributes: [.font: font]).size().width)
-        let iconGap: CGFloat = 3, partGap: CGFloat = 8
-        let iconWidth = parts.map { ceil($0.0?.size.width ?? 0) }.max() ?? 0
-        let height = ceil(max(parts.map { $0.0?.size.height ?? 0 }.max() ?? 0,
-                              NSAttributedString(string: "0", attributes: [.font: font]).size().height))
-        let partWidth = iconWidth + iconGap + numberWidth
-        let size = NSSize(width: partWidth * 2 + partGap, height: height)
+    /// Gauge, CPU graph, memory chip, memory. Drawn per change, not cached:
+    /// the graph rarely repeats.
+    private func label(graph: RingBuffer, memory: String) -> NSImage {
+        let m = Metrics.shared
+        return render(cpuWidth: Self.graphWidth) { x in
+            Self.drawGraph(graph, in: NSRect(x: x, y: 1, width: Self.graphWidth, height: m.height - 2))
+        } memory: { memory }
+    }
 
+    private func render(cpuWidth: CGFloat, cpu drawCPU: (CGFloat) -> Void, memory: () -> String) -> NSImage {
+        let m = Metrics.shared
+        let cpuPart = m.iconWidth + m.iconGap + cpuWidth
+        let memoryPart = m.iconWidth + m.iconGap + m.numberWidth
+        let size = NSSize(width: cpuPart + m.partGap + memoryPart, height: m.height)
         let scale: CGFloat = 2
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale),
                                          pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
@@ -164,24 +259,57 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         rep.size = size
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        for (index, part) in parts.enumerated() {
-            let x = CGFloat(index) * (partWidth + partGap)
-            if let icon = part.0 {
-                let s = icon.size
-                icon.draw(in: NSRect(x: x + (iconWidth - s.width) / 2, y: (height - s.height) / 2,
-                                     width: s.width, height: s.height))
-            }
-            let string = NSAttributedString(string: part.1, attributes: [.font: font, .foregroundColor: NSColor.black])
-            let t = string.size()
-            // Right-aligned, so the digits don't jump as the value changes.
-            string.draw(at: NSPoint(x: x + partWidth - t.width, y: (height - t.height) / 2))
+        func icon(_ image: NSImage?, at x: CGFloat) {
+            guard let image else { return }
+            let s = image.size
+            image.draw(in: NSRect(x: x + (m.iconWidth - s.width) / 2, y: (m.height - s.height) / 2,
+                                  width: s.width, height: s.height))
         }
+        icon(m.gauge, at: 0)
+        drawCPU(m.iconWidth + m.iconGap)
+        let memoryX = cpuPart + m.partGap
+        icon(m.chip, at: memoryX)
+        drawNumber(memory(), rightEdge: memoryX + memoryPart)
         NSGraphicsContext.restoreGraphicsState()
         let image = NSImage(size: size)
         image.addRepresentation(rep)
         image.isTemplate = true
-        labels[key] = image
         return image
+    }
+
+    /// Right-aligned, so the digits don't jump as the value changes.
+    private func drawNumber(_ text: String, rightEdge: CGFloat) {
+        let m = Metrics.shared
+        let string = NSAttributedString(string: text, attributes: [.font: m.font, .foregroundColor: NSColor.black])
+        let t = string.size()
+        string.draw(at: NSPoint(x: rightEdge - t.width, y: (m.height - t.height) / 2))
+    }
+
+    /// A filled line graph from 0 to 100 %, newest on the right, over a faint baseline.
+    private static func drawGraph(_ values: RingBuffer, in rect: NSRect) {
+        NSColor.black.withAlphaComponent(0.35).setFill()
+        NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: 1).fill()
+        guard values.count > 1 else { return }
+        let step = rect.width / CGFloat(values.capacity - 1)
+        let startX = rect.maxX - CGFloat(values.count - 1) * step
+        func point(_ i: Int) -> NSPoint {
+            NSPoint(x: startX + CGFloat(i) * step,
+                    y: rect.minY + rect.height * CGFloat(min(100, max(0, values[i])) / 100))
+        }
+        let line = NSBezierPath()
+        line.move(to: point(0))
+        for i in 1..<values.count { line.line(to: point(i)) }
+        let area = line.copy() as! NSBezierPath
+        area.line(to: NSPoint(x: rect.maxX, y: rect.minY))
+        area.line(to: NSPoint(x: startX, y: rect.minY))
+        area.close()
+        NSColor.black.withAlphaComponent(0.35).setFill()
+        area.fill()
+        NSColor.black.setStroke()
+        line.lineWidth = 1.5
+        line.lineJoinStyle = .round
+        line.lineCapStyle = .round
+        line.stroke()
     }
 
     @objc private func openMainWindow() { openMain?() }

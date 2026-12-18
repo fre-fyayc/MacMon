@@ -38,6 +38,10 @@ enum SeedData {
         ]
     }
 
+    /// 30 menu bar CPU readings: calm, a build, calm again.
+    static let cpuHistory: [Double] = [12, 10, 14, 11, 9, 13, 18, 35, 62, 78, 85, 81, 74, 66, 58,
+                                       44, 30, 22, 18, 15, 12, 16, 24, 20, 14, 11, 9, 12, 28, 61]
+
     /// Puts the list into the state a snapshot page shows.
     static func prepare(page: String) {
         let state = ListState.shared

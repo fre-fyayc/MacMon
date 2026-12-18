@@ -15,11 +15,14 @@ public struct ProcessSample: Sendable, Equatable, Identifiable {
     public var cpuPercent: Double?
     /// Memory footprint in bytes, the number Activity Monitor calls "Memory".
     public var memory: UInt64
+    /// The outermost `.app` that contains `path`, worked out once per process.
+    public var appBundle: String?
 
     public var id: Int32 { pid }
 
     public init(pid: Int32, parentPID: Int32, responsiblePID: Int32, name: String,
-                path: String, cpuPercent: Double?, memory: UInt64) {
+                path: String, cpuPercent: Double?, memory: UInt64, appBundle: String?? = nil) {
+        self.appBundle = appBundle ?? AppGrouping.bundlePath(for: path)
         self.pid = pid
         self.parentPID = parentPID
         self.responsiblePID = responsiblePID
@@ -44,6 +47,7 @@ public final class ProcessSampler {
         var responsiblePID: Int32
         var name: String
         var path: String
+        var appBundle: String?
         var seenAt: UInt64
     }
 
@@ -55,6 +59,11 @@ public final class ProcessSampler {
     private var entries: [Int32: Entry] = [:]
     private var pids: [pid_t] = []
     private var dead: [Int32] = []
+    /// Pids this user may not read (root and other users' processes). Asking
+    /// again every tick costs a failed system call each; they are retried
+    /// every `retryUnreadableEvery` ticks, in case a pid is reused.
+    private var unreadable = Set<Int32>()
+    private let retryUnreadableEvery: UInt64 = 30
     private var samples: [ProcessSample] = []
     private var pathBuffer = [CChar](repeating: 0, count: Int(4 * MAXPATHLEN))
     private var lastWallNanos: UInt64 = 0
@@ -80,12 +89,13 @@ public final class ProcessSampler {
 
         let count = listPIDs()
         samples.removeAll(keepingCapacity: true)
-        unreadableCount = 0
+        if tick % retryUnreadableEvery == 0 { unreadable.removeAll(keepingCapacity: true) }
 
         for i in 0..<count {
             let pid = pids[i]
+            if unreadable.contains(pid) { continue }
             guard let usage = rusage(of: pid) else {
-                unreadableCount += 1
+                unreadable.insert(pid)
                 continue
             }
             // Mach time units (ticks on Apple silicon) to nanoseconds.
@@ -107,8 +117,10 @@ public final class ProcessSampler {
             samples.append(ProcessSample(
                 pid: pid, parentPID: entry.parentPID, responsiblePID: entry.responsiblePID,
                 name: entry.name, path: entry.path,
-                cpuPercent: percent.map { min(100, $0) }, memory: usage.ri_phys_footprint))
+                cpuPercent: percent.map { min(100, $0) }, memory: usage.ri_phys_footprint,
+                appBundle: .some(entry.appBundle)))
         }
+        unreadableCount = unreadable.count
 
         // Forget processes that are gone.
         dead.removeAll(keepingCapacity: true)
@@ -158,7 +170,7 @@ public final class ProcessSampler {
         return Entry(startTime: start, cpuNanos: cpu,
                      parentPID: got ? Int32(info.pbsi_ppid) : 0,
                      responsiblePID: Responsibility.responsiblePID(for: pid),
-                     name: name, path: path, seenAt: tick)
+                     name: name, path: path, appBundle: AppGrouping.bundlePath(for: path), seenAt: tick)
     }
 }
 

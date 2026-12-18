@@ -47,16 +47,16 @@ public enum AppGrouping {
 
         func bundle(ofPID pid: Int32) -> String? {
             guard let i = byPID[pid] else { return nil }
-            return bundlePath(for: samples[i].path)
+            return samples[i].appBundle
         }
 
         func owner(of s: ProcessSample) -> String? {
-            if let b = bundlePath(for: s.path) { return b }
+            if let b = s.appBundle { return b }
             if s.responsiblePID != s.pid, let b = bundle(ofPID: s.responsiblePID) { return b }
             var ppid = s.parentPID
             var steps = 0
             while ppid > 1, steps < 32, let i = byPID[ppid] {
-                if let b = bundlePath(for: samples[i].path) { return b }
+                if let b = samples[i].appBundle { return b }
                 ppid = samples[i].parentPID
                 steps += 1
             }

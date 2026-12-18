@@ -41,11 +41,15 @@ enum SelfTest {
             check("totals have CPU", t.cpuPercent.map { (0...100).contains($0) } ?? false)
             check("memory used is below installed memory", t.memoryUsed > 0 && t.memoryUsed <= t.memoryTotal)
 
-            // S-007: hidden, a tick does no per-process sampling.
+            // S-007: hidden, ticks do no per-process sampling.
             monitor.windowVisible = false
             let before = monitor.processTicks
-            monitor.tick(); monitor.tick()
+            monitor.tick(); monitor.menuBarTick(); monitor.menuBarTick()
             check("hidden ticks skip per-process sampling", monitor.processTicks == before)
+
+            // S-006: the menu bar shows CPU and memory.
+            let label = StatusItemController.shared.shownText
+            check("menu bar shows CPU and memory", label.contains("CPU") && label.contains("Memory"), label)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

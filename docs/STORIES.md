@@ -92,20 +92,21 @@ UX:
 - Access: VoiceOver reads "Total CPU 23 percent" and "Memory 14.2 of 32 gigabytes used, pressure normal"
 Status: done
 
-### S-006 Keep MacMon in the menu bar with total CPU %
-As the user, closing the window leaves MacMon running: the menu bar shows its icon and the total CPU %. Clicking it, then "Open MacMon", brings the window back.
+### S-006 Keep MacMon in the menu bar with total CPU and memory
+As the user, closing the window leaves MacMon running: the menu bar shows the Mac's total CPU % and memory % (gauge 23%, memory chip 44%), updated every 5 seconds. Clicking it, then "Open MacMon", brings the window back.
 Screens: menubar
 Depends: S-005
 Acceptance:
-- [snap] The menu bar label shows a small symbol plus "23%" in monospaced digits, so the width does not change as the number changes.
+- [snap] The menu bar label shows a gauge with CPU % and a memory chip with memory % in monospaced digits; the width never changes (menubar-light/dark.png).
+- [unit] The menu bar updates every 5 s on its own timer, whatever the window's refresh interval (decided by the user, 2026-12-18).
 - [self] Closing the main window does not quit the app; the Dock icon goes away while no window is open.
 - [self] "Open MacMon" in the menu reopens and focuses the window; "Quit MacMon" quits.
 UX:
 - Flow: ⌘W or the red button closes the window -> MacMon stays in the menu bar -> click the menu bar item -> Open MacMon (⌘O) -> window comes back with its last size and position; Quit MacMon (⌘Q) ends it
 - Surface: menu bar menu in M1 (a few commands); it becomes the popover in S-013
 - States: the first time the window closes, no alert; the menu bar item is the explanation
-- Words: "Open MacMon", "Settings…" (from M4), "Quit MacMon"; label "23%"
-- Access: VoiceOver reads the menu bar item as "MacMon, CPU 23 percent"
+- Words: "Open MacMon", "Settings…", "Quit MacMon"; label "23%  44%" with a gauge and a memory chip
+- Access: VoiceOver reads the menu bar item as "MacMon, CPU 23%, Memory 44%"
 Status: doing (built; check by hand: Dock icon hides on close, Open MacMon brings the window back)
 
 ### S-007 Use almost nothing while hidden
@@ -118,7 +119,8 @@ Acceptance:
 - [unit] The timer uses a tolerance of at least 10 % of the interval so macOS can coalesce wakeups.
 - [manual] Hidden in the menu bar, MacMon shows 0.0–0.2 % CPU in Activity Monitor and a low energy impact.
 - Note (2026-12-18, tools/measure.sh): with the label frozen, menu bar only is 0.15 %. Each change of the menu bar number costs macOS ~12 ms to redraw (2 displays), so updating it every 2 s adds ~0.6 %. MenuBarExtra was worse (~3 %), so the item is plain AppKit with a cached bitmap per value.
-Status: doing (menu bar only measures 0.7–0.8 % CPU; the label redraw costs ~0.6 %, see the note in S-007)
+- Note (2026-12-18, later): menu bar now updates every 5 s on its own timer; the window timer runs only while the window is visible. Unreadable pids are skipped (retried every 30 ticks), app bundles are cached per process, and rows are Equatable, so unchanged rows are skipped. Result: menu bar only 0.5 %, window open 1.4 %.
+Status: doing (tools/measure.sh: menu bar only 0.5 %, window open 1.4 %; targets 0.2 % and 1 %)
 
 ---
 
@@ -205,7 +207,7 @@ Status: todo
 ## M4 Settings and polish
 
 ### S-016 Change settings in a small Settings window
-As the user, I open Settings (Command-,) and change: refresh interval (1 / 2 / 5 s), menu bar display (Icon and CPU % / Sparkline / Icon only), number of apps in the popover (3 / 5 / 10), show system processes, launch at login.
+As the user, I open Settings (Command-,) and change: refresh interval (1 / 2 / 5 s), menu bar display (CPU and memory / CPU only / Sparkline / Icon only), number of apps in the popover (3 / 5 / 10), show system processes, launch at login.
 Screens: settings
 Depends: S-006, S-012, S-013, S-015
 Acceptance:

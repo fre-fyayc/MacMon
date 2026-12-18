@@ -72,7 +72,7 @@ struct GeneralSettings: View {
                 Text("5 seconds").tag(5.0)
             }
         } footer: {
-            Text("Less often uses less energy. In the menu bar, MacMon reads only the total CPU.")
+            Text("How often the window updates. Less often uses less energy. The menu bar shows the Mac's total CPU and memory and updates every 5 seconds.")
                 .foregroundStyle(.secondary)
         }
     }

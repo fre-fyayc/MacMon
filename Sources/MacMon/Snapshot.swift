@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Screenshot mode for agents.
 ///   APP_SEED=1 APP_SNAPSHOT=/tmp/shots ~/Applications/MacMon.app/Contents/MacOS/MacMon
-/// writes window-light.png and window-dark.png, and
+/// writes window-light.png and window-dark.png, menubar-light.png and menubar-dark.png, and
 /// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
 /// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
 /// APP_SNAPSHOT_PAGES=window limits the pages. Add "settings" to include Settings.
@@ -37,6 +37,14 @@ enum Snapshot {
                 for page in pages where only?.contains(page) ?? true {
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page)-\(mode).png")
+                }
+            }
+            if only == nil || only?.contains("menubar") == true {
+                for dark in [false, true] {
+                    let path = "\(dir)/menubar-\(dark ? "dark" : "light").png"
+                    try? StatusItemController.shared.snapshot(cpu: "61%", memory: "44%", dark: dark)?
+                        .write(to: URL(fileURLWithPath: path))
+                    print("SNAPSHOT \(path)")
                 }
             }
             if only == nil || only?.contains("settings") == true {

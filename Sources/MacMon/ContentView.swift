@@ -100,11 +100,8 @@ struct AppTable: View {
             Divider()
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(Array(monitor.apps.enumerated()), id: \.element.id) { index, app in
-                        AppRow(app: app, memoryTotal: monitor.totals.memoryTotal)
-                            .frame(height: Self.rowHeight)
-                            .padding(.horizontal, Space.margin)
-                            .background(index.isMultiple(of: 2) ? Color.clear : Color.primary.opacity(0.035))
+                    ForEach(rows) { row in
+                        AppRow(row: row).equatable()
                     }
                 }
             }
@@ -114,6 +111,22 @@ struct AppTable: View {
             }
         }
         .transaction { $0.animation = nil }
+    }
+
+    /// What each row shows, rounded to what can be seen. A row whose text and
+    /// bars look the same as last time is equal, and SwiftUI skips it.
+    private var rows: [AppRowModel] {
+        let total = monitor.totals.memoryTotal
+        return monitor.apps.enumerated().map { index, app in
+            AppRowModel(
+                id: app.id, app: app, name: AppInfo.name(for: app),
+                processCount: app.processes.count,
+                cpuText: Format.cpu(app.cpuPercent),
+                cpuBar: Meter.points((app.cpuPercent ?? 0) / 100),
+                memoryText: Format.memory(app.memory),
+                memoryBar: Meter.points(total == 0 ? 0 : Double(app.memory) / Double(total)),
+                striped: !index.isMultiple(of: 2))
+        }
     }
 
     private var header: some View {
@@ -150,7 +163,7 @@ private struct SortHeader: View {
                     .font(.caption2.weight(.bold))
                     .opacity(active ? 1 : 0)
             }
-            .frame(minWidth: 64, alignment: .trailing)
+            .frame(width: 72, alignment: .trailing)
             .foregroundStyle(active ? Palette.accentText : .secondary)
             .contentShape(Rectangle())
         }
@@ -160,34 +173,51 @@ private struct SortHeader: View {
     }
 }
 
-private struct AppRow: View {
+struct AppRowModel: Identifiable, Equatable {
+    let id: String
     let app: AppGroup
-    let memoryTotal: UInt64
+    let name: String
+    let processCount: Int
+    let cpuText: String
+    let cpuBar: CGFloat
+    let memoryText: String
+    let memoryBar: CGFloat
+    let striped: Bool
+
+    /// Only what is drawn; the samples inside `app` change every tick.
+    static func == (a: Self, b: Self) -> Bool {
+        a.id == b.id && a.name == b.name && a.processCount == b.processCount
+            && a.cpuText == b.cpuText && a.cpuBar == b.cpuBar
+            && a.memoryText == b.memoryText && a.memoryBar == b.memoryBar && a.striped == b.striped
+    }
+}
+
+private struct AppRow: View, Equatable {
+    let row: AppRowModel
 
     var body: some View {
         HStack(spacing: 0) {
-            AppNameCell(app: app)
+            AppNameCell(row: row)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            NumberCell(text: Format.cpu(app.cpuPercent), fraction: (app.cpuPercent ?? 0) / 100)
-                .frame(width: AppTable.numberColumn, alignment: .leading)
-                .help(app.isSystem ? "Includes processes MacMon can't read without admin rights." : "")
-            NumberCell(text: Format.memory(app.memory),
-                       fraction: memoryTotal == 0 ? 0 : Double(app.memory) / Double(memoryTotal))
-                .frame(width: AppTable.numberColumn, alignment: .leading)
+            NumberCell(text: row.cpuText, bar: row.cpuBar)
+                .help(row.app.isSystem ? "Includes processes MacMon can't read without admin rights." : "")
+            NumberCell(text: row.memoryText, bar: row.memoryBar)
         }
+        .padding(.horizontal, Space.margin)
+        .frame(height: AppTable.rowHeight)
+        .background(row.striped ? Color.primary.opacity(0.035) : Color.clear)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(AppInfo.name(for: app)), CPU \(Format.cpu(app.cpuPercent)), Memory \(Format.memory(app.memory))")
+        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText)")
     }
 }
 
 private struct AppNameCell: View {
-    let app: AppGroup
+    let row: AppRowModel
 
     var body: some View {
-        let name = AppInfo.name(for: app)
         HStack(spacing: Space.sm) {
             Group {
-                if let icon = AppInfo.icon(for: app) {
+                if let icon = AppInfo.icon(for: row.app) {
                     Image(nsImage: icon).resizable()
                 } else {
                     Image(systemName: "gearshape.2").foregroundStyle(.secondary)
@@ -195,32 +225,34 @@ private struct AppNameCell: View {
             }
             .frame(width: 20, height: 20)
             .accessibilityHidden(true)
-            Text(name)
+            Text(row.name)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .help(name)
-            if app.processes.count > 1 {
-                Text("\(app.processes.count)")
+                .help(row.name)
+            if row.processCount > 1 {
+                Text("\(row.processCount)")
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.tertiary)
-                    .help("\(app.processes.count) processes")
+                    .help("\(row.processCount) processes")
             }
         }
     }
 }
 
+/// A number and its bar, in one fixed-width column.
 private struct NumberCell: View {
     let text: String
-    let fraction: Double
+    let bar: CGFloat
 
     var body: some View {
         HStack(spacing: Space.sm) {
             Text(text)
                 .font(.body.monospacedDigit())
-                .frame(minWidth: 64, alignment: .trailing)
-            Meter(fraction: fraction, tint: Palette.accent, height: 4, width: 40)
+                .frame(width: 72, alignment: .trailing)
+            Meter(filled: bar, tint: Palette.accent, height: 4, width: Meter.rowWidth)
                 .accessibilityHidden(true)
         }
+        .frame(width: AppTable.numberColumn, alignment: .leading)
     }
 }
 
@@ -228,25 +260,50 @@ private struct NumberCell: View {
 /// carries the meaning. Give `width` when it is known (list rows): then no
 /// GeometryReader is needed.
 struct Meter: View {
-    let fraction: Double
+    static let rowWidth: CGFloat = 40
+
+    var fraction: Double = 0
+    /// Filled points for a fixed-width bar (list rows), from `Meter.points`.
+    var filled: CGFloat?
     let tint: Color
     var height: CGFloat = 4
     var width: CGFloat?
 
+    init(fraction: Double, tint: Color, height: CGFloat = 4) {
+        self.fraction = fraction
+        self.tint = tint
+        self.height = height
+    }
+
+    init(filled: CGFloat, tint: Color, height: CGFloat, width: CGFloat) {
+        self.filled = filled
+        self.tint = tint
+        self.height = height
+        self.width = width
+    }
+
+    /// The filled length of a row bar, rounded to whole points, at least a dot when above zero.
+    static func points(_ fraction: Double, width: CGFloat = rowWidth, height: CGFloat = 4) -> CGFloat {
+        guard fraction > 0 else { return 0 }
+        return max(height, (width * min(1, fraction)).rounded())
+    }
+
     var body: some View {
-        if let width {
-            bar(width)
+        if let width, let filled {
+            bar(width, filled: filled)
         } else {
-            GeometryReader { geo in bar(geo.size.width) }.frame(height: height)
+            GeometryReader { geo in
+                bar(geo.size.width, filled: Self.points(fraction, width: geo.size.width, height: height))
+            }
+            .frame(height: height)
         }
     }
 
-    private func bar(_ width: CGFloat) -> some View {
+    private func bar(_ width: CGFloat, filled: CGFloat) -> some View {
         Capsule().fill(.quaternary)
             .frame(width: width, height: height)
             .overlay(alignment: .leading) {
-                Capsule().fill(tint)
-                    .frame(width: max(fraction > 0 ? height : 0, width * min(1, max(0, fraction))))
+                Capsule().fill(tint).frame(width: filled)
             }
     }
 }

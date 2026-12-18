@@ -3,21 +3,24 @@ import MacMonKit
 
 /// Live CPU and memory for the window and the menu bar.
 ///
-/// Two speeds (S-007): while the window is visible, every tick samples every
-/// process and groups them by app. While it is hidden, a tick reads only the
-/// Mac's total CPU for the menu bar label: one Mach call.
+/// Two independent timers (S-006, S-007):
+/// - The menu bar timer runs always, every 5 s: whole-Mac CPU and memory,
+///   two cheap Mach calls. Every change of the menu bar costs macOS a redraw,
+///   so it changes at most every 5 s.
+/// - The window timer runs only while the window is on screen, at the
+///   refresh interval from Settings: every process, grouped by app.
 @Observable
 final class Monitor {
+    static let menuBarInterval: Double = 5
+
     private(set) var apps: [AppGroup] = []
-    private(set) var totals = SystemTotals(cpuPercent: nil, memoryUsed: 0, memoryTotal: 0, pressure: .normal) {
-        didSet { StatusItemController.shared.show(cpu: totals.cpuPercent) }
-    }
+    private(set) var totals = SystemTotals(cpuPercent: nil, memoryUsed: 0, memoryTotal: 0, pressure: .normal)
     /// Ticks that sampled every process; the self-test reads it.
     @ObservationIgnored private(set) var processTicks = 0
 
     var sortKey: SortKey = SortKey(rawValue: UserDefaults.standard.string(forKey: "sortKey") ?? "") ?? .cpu {
         didSet {
-            // The table writes the sort back while it updates; only act on a real change.
+            // Only act on a real change.
             guard sortKey != oldValue else { return }
             UserDefaults.standard.set(sortKey.rawValue, forKey: "sortKey")
             apps = AppGrouping.sorted(apps, by: sortKey)
@@ -28,7 +31,7 @@ final class Monitor {
         didSet {
             guard interval != oldValue else { return }
             UserDefaults.standard.set(interval, forKey: "interval")
-            schedule()
+            if windowTimer != nil { startWindowTimer() }
         }
     }
 
@@ -36,13 +39,23 @@ final class Monitor {
     var windowVisible = false {
         didSet {
             guard windowVisible != oldValue, !frozen else { return }
-            if windowVisible { resumeDetail() }
+            if windowVisible {
+                resumeDetail()
+                startWindowTimer()
+            } else {
+                windowTimer?.invalidate()
+                windowTimer = nil
+            }
         }
     }
 
     @ObservationIgnored private let processes = ProcessSampler()
+    /// For the window: CPU since the last window tick.
     @ObservationIgnored private let system = SystemSampler()
-    @ObservationIgnored private var timer: Timer?
+    /// For the menu bar: CPU averaged over the last 5 s.
+    @ObservationIgnored private let menuBarSystem = SystemSampler()
+    @ObservationIgnored private var windowTimer: Timer?
+    @ObservationIgnored private var menuBarTimer: Timer?
     /// Snapshot and seed runs show fixed data and never sample.
     @ObservationIgnored private var frozen = false
 
@@ -57,48 +70,66 @@ final class Monitor {
 
     func start() {
         _ = system.cpuPercent()
-        tick()
-        schedule()
+        _ = menuBarSystem.cpuPercent()
+        // A first menu bar value soon, then every 5 s.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))
+            menuBarTick()
+        }
+        menuBarTimer = makeTimer(Self.menuBarInterval) { [weak self] in self?.menuBarTick() }
+        if windowVisible { startWindowTimer() }
     }
 
-    /// Fixed data for snapshots: no timer, no sampling.
+    /// Fixed data for snapshots: no timers, no sampling.
     func show(seed apps: [AppGroup], totals: SystemTotals) {
         frozen = true
-        timer?.invalidate()
+        windowTimer?.invalidate()
+        menuBarTimer?.invalidate()
         self.apps = AppGrouping.sorted(apps, by: sortKey)
         self.totals = totals
+        StatusItemController.shared.show(cpu: totals.cpuPercent, memory: totals.memoryFraction)
     }
 
-    private func schedule() {
+    private func startWindowTimer() {
         guard !frozen else { return }
-        timer?.invalidate()
-        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.tick() }
+        windowTimer?.invalidate()
+        windowTimer = makeTimer(interval) { [weak self] in self?.tick() }
+    }
+
+    private func makeTimer(_ seconds: Double, _ action: @escaping @MainActor () -> Void) -> Timer {
+        let t = Timer(timeInterval: seconds, repeats: true) { _ in
+            MainActor.assumeIsolated { action() }
         }
         // Let macOS bundle MacMon's wakeups with others.
-        t.tolerance = interval * 0.2
+        t.tolerance = seconds * 0.2
         RunLoop.main.add(t, forMode: .common)
-        timer = t
+        return t
     }
 
+    /// One window tick: every process, grouped by app.
     func tick() {
+        guard !frozen, windowVisible else { return }
+        sampleEverything()
+    }
+
+    /// One menu bar tick. Never writes `totals`: that would make SwiftUI
+    /// update a hidden window.
+    func menuBarTick() {
         guard !frozen else { return }
-        if windowVisible {
-            sampleEverything()
-        } else {
-            // Only the menu bar. Writing `totals` here would make SwiftUI
-            // update the hidden window on every tick.
-            StatusItemController.shared.show(cpu: system.cpuPercent())
-        }
+        let used = menuBarSystem.memoryUsed()
+        let total = menuBarSystem.memoryTotal
+        StatusItemController.shared.show(cpu: menuBarSystem.cpuPercent(),
+                                          memory: total == 0 ? nil : Double(used) / Double(total))
     }
 
     /// Coming back from hidden: the last per-process CPU times are old, so
     /// prime the sampler now and show numbers half a second later.
     private func resumeDetail() {
         _ = processes.sample()
+        _ = system.cpuPercent()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
-            sampleEverything()
+            if windowVisible { sampleEverything() }
         }
     }
 
@@ -121,6 +152,11 @@ final class Monitor {
     }
 }
 
+extension SystemTotals {
+    var memoryFraction: Double? {
+        memoryTotal == 0 ? nil : Double(memoryUsed) / Double(memoryTotal)
+    }
+}
 
 /// App icons and names, read once per bundle and kept.
 @MainActor

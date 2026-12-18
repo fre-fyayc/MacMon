@@ -75,5 +75,11 @@ struct GeneralSettings: View {
             Text("How often the window updates. Less often uses less energy. The menu bar shows the Mac's total CPU and memory and updates every 5 seconds.")
                 .foregroundStyle(.secondary)
         }
+        Section {
+            Toggle("Show system processes", isOn: $monitor.showSystem)
+        } footer: {
+            Text("Processes that belong to no app: background services and the kernel. The totals always count them.")
+                .foregroundStyle(.secondary)
+        }
     }
 }

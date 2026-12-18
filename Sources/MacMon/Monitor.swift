@@ -27,6 +27,11 @@ final class Monitor {
         }
     }
 
+    /// S-012: whether the System row is in the list. Totals count it either way.
+    var showSystem: Bool = UserDefaults.standard.object(forKey: "showSystem") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(showSystem, forKey: "showSystem") }
+    }
+
     var interval: Double = Monitor.savedInterval {
         didSet {
             guard interval != oldValue else { return }

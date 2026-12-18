@@ -149,7 +149,7 @@ struct AppTable: View {
 
     var body: some View {
         let rows = ListRow.build(apps: monitor.apps, memoryTotal: monitor.totals.memoryTotal,
-                                 state: state, showSystem: true)
+                                 state: state, showSystem: monitor.showSystem)
         VStack(spacing: 0) {
             header
             Divider()

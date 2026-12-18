@@ -48,6 +48,7 @@ struct MacMonApp: App {
                     Text("CPU").tag(SortKey.cpu).keyboardShortcut("1")
                     Text("Memory").tag(SortKey.memory).keyboardShortcut("2")
                 }
+                Toggle("Show System Processes", isOn: Binding { monitor.showSystem } set: { monitor.showSystem = $0 })
             }
         }
 

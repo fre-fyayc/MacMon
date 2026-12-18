@@ -72,6 +72,11 @@ enum SelfTest {
             check("search with no match is empty",
                   ListRow.build(apps: apps, memoryTotal: monitor.totals.memoryTotal, state: search, showSystem: true).isEmpty)
 
+            // S-012: hiding system processes drops the System row.
+            let hidden = ListRow.build(apps: apps, memoryTotal: monitor.totals.memoryTotal, state: ListState(), showSystem: false)
+            check("hiding system processes drops System",
+                  !hidden.contains { if case .app(let a) = $0 { a.app.isSystem } else { false } })
+
             // S-004
             monitor.sortKey = .memory
             let byMemory = monitor.apps

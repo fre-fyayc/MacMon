@@ -200,7 +200,7 @@ UX:
 - States: hidden System still counts in the totals header
 - Words: "Show System Processes" (menu, title case), "Show system processes" (Settings, sentence case), footer "Processes that belong to no app: background services and the kernel."
 - Access: a normal toggle, VoiceOver reads its state
-Status: todo
+Status: done
 
 ---
 

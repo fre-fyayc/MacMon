@@ -97,23 +97,13 @@ extension ListRow {
     /// Process rows exist only for open apps.
     @MainActor
     static func build(apps: [AppGroup], memoryTotal total: UInt64, state: ListState, showSystem: Bool) -> [ListRow] {
-        let query = state.search.trimmingCharacters(in: .whitespaces)
+        let query = ListQuery(search: state.search, showSystem: showSystem, expanded: state.expanded)
+        func fraction(_ bytes: UInt64) -> Double { total == 0 ? 0 : Double(bytes) / Double(total) }
         var rows: [ListRow] = []
-        var index = 0
-        for app in apps {
-            if app.isSystem, !showSystem { continue }
-            let name = AppInfo.name(for: app)
-            var open = state.expanded.contains(app.id)
-            var processes = app.processes
-            if !query.isEmpty, !name.localizedStandardContains(query) {
-                // An app with a matching process stays, opened on the matches.
-                processes = processes.filter { $0.name.localizedStandardContains(query) }
-                if processes.isEmpty { continue }
-                open = true
-            }
-            func fraction(_ bytes: UInt64) -> Double { total == 0 ? 0 : Double(bytes) / Double(total) }
+        for (index, visible) in ListRules.visible(apps, query: query, name: AppInfo.name(for:)).enumerated() {
+            let app = visible.app
             rows.append(.app(AppRowModel(
-                id: app.id, app: app, name: name,
+                id: app.id, app: app, name: visible.name,
                 processCount: app.processes.count,
                 cpuText: Format.cpu(app.cpuPercent),
                 cpuBar: Meter.points((app.cpuPercent ?? 0) / 100),
@@ -125,11 +115,9 @@ extension ListRow {
                 gpuBar: Meter.points((app.gpuPercent ?? 0) / 100),
                 gpuLoad: LoadLevel.cpu(app.gpuPercent),
                 striped: !index.isMultiple(of: 2),
-                expanded: open && app.processes.count > 1,
+                expanded: visible.open,
                 selected: state.selection == RowID.app(app.id))))
-            index += 1
-            guard open, app.processes.count > 1 || !query.isEmpty else { continue }
-            for p in processes {
+            for p in visible.processes {
                 rows.append(.process(ProcessRowModel(
                     process: p,
                     cpuText: Format.cpu(p.cpuPercent),

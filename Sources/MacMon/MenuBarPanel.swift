@@ -62,8 +62,7 @@ struct MenuBarPanel: View {
 
     private var rows: [TopAppRow] {
         let total = monitor.totals.memoryTotal
-        return AppGrouping.sorted(monitor.apps.filter { monitor.showSystem || !$0.isSystem }, by: monitor.panelSortKey)
-            .prefix(monitor.panelCount)
+        return ListRules.top(monitor.apps, by: monitor.panelSortKey, count: monitor.panelCount, showSystem: monitor.showSystem)
             .map { app in
                 TopAppRow(id: app.id, app: app, name: AppInfo.name(for: app),
                           cpuText: Format.cpu(app.cpuPercent),

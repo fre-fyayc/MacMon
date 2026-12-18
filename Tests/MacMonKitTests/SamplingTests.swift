@@ -177,3 +177,48 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     #expect(rates != nil)
     #expect((rates?.in ?? -1) >= 0 && (rates?.out ?? -1) >= 0)
 }
+
+// MARK: - S-008, S-011, S-012, S-013 list rules
+
+private func listApps() -> [AppGroup] {
+    func p(_ pid: Int32, _ path: String, cpu: Double, responsible: Int32? = nil) -> ProcessSample {
+        ProcessSample(pid: pid, parentPID: 1, responsiblePID: responsible ?? pid,
+                      name: String(path.split(separator: "/").last ?? ""), path: path, cpuPercent: cpu, memory: 1)
+    }
+    return AppGrouping.group([
+        p(1, "/Applications/Safari.app/Contents/MacOS/Safari", cpu: 3),
+        p(2, "/System/Library/WebKit.framework/XPCServices/WebContent", cpu: 9, responsible: 1),
+        p(3, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal", cpu: 1),
+        p(4, "/opt/homebrew/bin/node", cpu: 5, responsible: 3),
+        p(5, "/usr/sbin/cfprefsd", cpu: 2),
+    ])
+}
+
+@Test func listShowsOpenAppsWithTheirProcesses() {
+    let apps = listApps()
+    let closed = ListRules.visible(apps, query: ListQuery(), name: \.name)
+    #expect(closed.map(\.name) == ["Safari", "Terminal", "System"])
+    #expect(closed.allSatisfy { $0.processes.isEmpty && !$0.open })
+    let open = ListRules.visible(apps, query: ListQuery(expanded: ["/Applications/Safari.app"]), name: \.name)
+    #expect(open[0].open && open[0].processes.count == 2)
+    // One process only: no chevron and no process rows, even when asked.
+    let single = ListRules.visible(apps, query: ListQuery(expanded: [AppGroup.systemID]), name: \.name)
+    #expect(single[2].processes.isEmpty && !single[2].open)
+}
+
+@Test func searchKeepsAppsWithMatchingProcesses() {
+    let apps = listApps()
+    let byApp = ListRules.visible(apps, query: ListQuery(search: "saf"), name: \.name)
+    #expect(byApp.map(\.name) == ["Safari"] && byApp[0].processes.isEmpty)
+    let byProcess = ListRules.visible(apps, query: ListQuery(search: " node "), name: \.name)
+    #expect(byProcess.map(\.name) == ["Terminal"])
+    #expect(byProcess[0].processes.map(\.pid) == [4])
+    #expect(ListRules.visible(apps, query: ListQuery(search: "Photoshop"), name: \.name).isEmpty)
+}
+
+@Test func systemCanBeHiddenAndTopAppsFollow() {
+    let apps = listApps()
+    #expect(!ListRules.visible(apps, query: ListQuery(showSystem: false), name: \.name).contains { $0.app.isSystem })
+    #expect(ListRules.top(apps, by: .cpu, count: 2, showSystem: true).map(\.name) == ["Safari", "Terminal"])
+    #expect(ListRules.top(apps, by: .cpu, count: 5, showSystem: false).count == 2)
+}

@@ -84,7 +84,8 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     #expect(first.cpuPercent == nil)
     #expect(first.memoryTotal > 1 << 30)
     #expect(first.memoryUsed > 0 && first.memoryUsed <= first.memoryTotal)
-    usleep(200_000)
+    // The kernel adds CPU ticks up in batches of up to ~0.6 s.
+    usleep(1_000_000)
     let cpu = s.cpuPercent()
     #expect(cpu != nil && cpu! >= 0 && cpu! <= 100)
 }
@@ -105,4 +106,22 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     #expect(LoadLevel.totalCPU(61) == .normal)
     #expect(LoadLevel.totalCPU(75) == .high)
     #expect(LoadLevel.totalCPU(95) == .critical)
+}
+
+// MARK: - S-015 menu bar graph history
+
+@Test func ringBufferKeepsTheLastValuesWithoutAllocating() {
+    var ring = RingBuffer(capacity: 30)
+    #expect(ring.count == 0)
+    ring.append(1); ring.append(2)
+    #expect(ring.values == [1, 2])
+    var copyCheck = ring
+    copyCheck.append(0)  // a copy may allocate once; the original keeps its storage
+    let address = ring.storageAddress
+    for i in 3...35 { ring.append(Double(i)) }
+    #expect(ring.count == 30)
+    #expect(ring[0] == 6)
+    #expect(ring[29] == 35)
+    #expect(ring.values == (6...35).map(Double.init))
+    #expect(ring.storageAddress == address)
 }

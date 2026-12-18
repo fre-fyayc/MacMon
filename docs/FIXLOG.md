@@ -29,3 +29,9 @@ Symptom: "CPU sort is highest first" failed after the user sorted by Memory.
 Cause: the test read the saved sort key.
 Fix: the self-test sets the sort it checks and restores the saved one.
 Rule: self-tests set every setting they depend on.
+
+## 2026-12-18 CPU total sometimes missing
+Symptom: the `systemTotals` unit test failed about 1 run in 5: no CPU reading after 0.2 s.
+Cause: the kernel adds `HOST_CPU_LOAD_INFO` ticks up in batches; for up to ~0.6 s the counters don't move, and the sampler returned nil. The counters are also 32-bit and wrap after weeks of uptime, which the old `total > lastTotal` check turned into nil forever-ish.
+Fix: wrapping subtraction on UInt32, and keep the last reading when no tick moved.
+Rule: deltas of kernel counters use wrapping math on their real width, and "no change yet" keeps the last value.

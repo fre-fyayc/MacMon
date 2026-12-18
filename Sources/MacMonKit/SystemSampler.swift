@@ -24,8 +24,10 @@ public struct SystemTotals: Sendable, Equatable {
 /// every tick while MacMon sits in the menu bar.
 public final class SystemSampler {
     private let host = mach_host_self()
-    private var lastBusy: UInt64 = 0
-    private var lastTotal: UInt64 = 0
+    private var lastBusy: UInt32 = 0
+    private var lastTotal: UInt32 = 0
+    private var primed = false
+    private var lastPercent: Double?
     private let pageSize = UInt64(getpagesize())
     public let memoryTotal: UInt64
 
@@ -46,13 +48,22 @@ public final class SystemSampler {
             }
         }
         guard kr == KERN_SUCCESS else { return nil }
+        // 32-bit counters: wrapping subtraction survives a wrap after weeks of uptime.
         let t = load.cpu_ticks
-        let user = UInt64(t.0), system = UInt64(t.1), idle = UInt64(t.2), nice = UInt64(t.3)
-        let busy = user + system + nice
-        let total = busy + idle
-        defer { lastBusy = busy; lastTotal = total }
-        guard lastTotal > 0, total > lastTotal else { return nil }
-        return Double(busy - lastBusy) / Double(total - lastTotal) * 100
+        let busy = t.0 &+ t.1 &+ t.3
+        let total = busy &+ t.2
+        let busyDelta = busy &- lastBusy, totalDelta = total &- lastTotal
+        guard primed else {
+            primed = true
+            lastBusy = busy; lastTotal = total
+            return nil
+        }
+        // The kernel adds ticks up in batches; for up to ~0.6 s nothing may
+        // move. Keep the last reading instead of showing none.
+        guard totalDelta > 0 else { return lastPercent }
+        lastBusy = busy; lastTotal = total
+        lastPercent = min(100, Double(busyDelta) / Double(totalDelta) * 100)
+        return lastPercent
     }
 
     /// Memory used the way Activity Monitor counts it: app memory + wired + compressed.

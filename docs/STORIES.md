@@ -219,7 +219,7 @@ UX:
 - Layout: CPU and Memory totals with bars (same words as the window), a divider, "Top Apps" with 5 rows (icon, name, CPU %, memory), a divider, "Open MacMon" (⌘O) and a More menu (Settings… ⌘,, Quit MacMon ⌘Q).
 - States: before the first reading the numbers show "–"; fewer than 5 apps show fewer rows; System follows "Show system processes".
 - Words: "Top Apps", "Open MacMon", tooltip "More". VoiceOver reads each row as "Xcode, CPU 30,7 %, Memory 3,8 GB".
-Status: done
+Status: done (manual check passed 2026-12-18: Escape and outside click close the panel)
 
 ### S-014 Switch the top list between CPU and memory in the popover
 As the user, I flip the popover's list between "CPU" and "Memory" with a small segmented control.

@@ -1,3 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <rect x="262" y="372" width="500" height="380" rx="72" fill="#FFFFFF"/>
+  <!-- Load fills: three apps, busiest first. -->
+  <rect x="262" y="287" width="430" height="110" rx="55" fill="#FFFFFF"/>
+  <rect x="262" y="457" width="290" height="110" rx="55" fill="#FFFFFF"/>
+  <rect x="262" y="627" width="170" height="110" rx="55" fill="#FFFFFF"/>
 </svg>

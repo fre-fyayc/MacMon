@@ -11,7 +11,7 @@ import SwiftUI
 /// APP_SNAPSHOT_PAGES=window limits the pages. Add "settings" to include Settings.
 /// Add APP_ACCENT=<id> to see the pages in another accent.
 enum Snapshot {
-    static let pages = ["window", "window-expanded", "window-search", "window-noresults"]
+    static let pages = ["window", "window-expanded", "window-search", "window-noresults", "window-loading"]
 
     static func runIfRequested(monitor: Monitor, openSettings: OpenSettingsAction) {
         let env = ProcessInfo.processInfo.environment

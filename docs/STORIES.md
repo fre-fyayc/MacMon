@@ -275,7 +275,7 @@ Screens: window
 Depends: S-003
 Acceptance:
 - [snap] Before the second tick (no CPU deltas yet) the rows show memory and "–" for CPU, not 0 %.
-Status: todo
+Status: done
 
 ---
 

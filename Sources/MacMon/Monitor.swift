@@ -154,8 +154,15 @@ final class Monitor {
     /// Coming back from hidden: the last per-process CPU times are old, so
     /// prime the sampler now and show numbers half a second later.
     private func resumeDetail() {
-        _ = processes.sample()
-        _ = system.cpuPercent()
+        let primed = processes.sample()
+        var totals = system.sample()
+        // S-019: on first open, show the apps at once with their memory and
+        // "–" for CPU, instead of a spinner. CPU needs a second reading.
+        if apps.isEmpty {
+            apps = AppGrouping.group(primed.map { var p = $0; p.cpuPercent = nil; return p }, sortedBy: .memory)
+            totals.cpuPercent = nil
+            self.totals = totals
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             if detailWanted { sampleEverything() }

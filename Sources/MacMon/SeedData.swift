@@ -46,6 +46,7 @@ enum SeedData {
     static func prepare(page: String) {
         let state = ListState.shared
         state.search = ""
+        if let monitor { show(in: monitor, loading: page == "window-loading") }
         switch page {
         case "window-expanded":
             // Safari open (web content under it), one of its processes selected.
@@ -66,9 +67,14 @@ enum SeedData {
         }
     }
 
-    static func show(in monitor: Monitor) {
-        monitor.show(seed: AppGrouping.group(samples),
-                     totals: SystemTotals(cpuPercent: 61.2, memoryUsed: 14 * gb + 200 * mb,
+    private static weak var monitor: Monitor?
+
+    /// `loading`: before the second reading (S-019), every CPU is "–".
+    static func show(in monitor: Monitor, loading: Bool = false) {
+        self.monitor = monitor
+        let seed = loading ? samples.map { var p = $0; p.cpuPercent = nil; return p } : samples
+        monitor.show(seed: AppGrouping.group(seed),
+                     totals: SystemTotals(cpuPercent: loading ? nil : 61.2, memoryUsed: 14 * gb + 200 * mb,
                                           memoryTotal: 32 * gb, pressure: .normal))
     }
 }

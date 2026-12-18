@@ -10,7 +10,7 @@ struct ContentView: View {
     var body: some View {
         @Bindable var state = state
         VStack(spacing: 0) {
-            TotalsHeader(totals: monitor.totals)
+            TotalsHeader(totals: monitor.totals, showNetwork: monitor.showNetwork)
             Divider()
             AppTable()
         }
@@ -55,13 +55,17 @@ private struct ForceQuitAlert: ViewModifier {
 
 struct TotalsHeader: View {
     let totals: SystemTotals
-    /// Each total's width in the window; the panel stretches them.
-    private var totalWidth: CGFloat? { stacked ? nil : 192 }
+    /// S-021: a fourth total, network in and out.
+    var showNetwork = false
+
+    /// Each total's width in the window; the panel stretches them. Narrower
+    /// with four, so the window stays under 800 pt.
+    private var totalWidth: CGFloat? { stacked ? nil : showNetwork ? 160 : 192 }
     /// The menu bar panel stacks the totals, with its narrower 16 pt inset.
     var stacked = false
 
     var body: some View {
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: Space.md)) : AnyLayout(HStackLayout(spacing: Space.section))
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: Space.md)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.section))
         layout {
             Total(title: "CPU",
                   value: Format.cpu(totals.cpuPercent),
@@ -86,6 +90,10 @@ struct TotalsHeader: View {
                   accessibility: "Total GPU \(Format.cpu(totals.gpuPercent))",
                   width: totalWidth)
                 .gridProbe("gpu", area: "totals", edge: nil)
+            if showNetwork {
+                NetworkTotal(inRate: totals.networkIn, outRate: totals.networkOut, stacked: stacked, width: totalWidth)
+                    .gridProbe("network", area: "totals", edge: nil)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, stacked ? Space.lg : Space.margin)
@@ -130,6 +138,40 @@ private struct Total: View {
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibility)
+    }
+}
+
+/// Network in and out (S-021). No bar: there is no 100 % for bytes per
+/// second. In the window "in" and "out" stack beside the title; in the panel
+/// both fit on one line.
+private struct NetworkTotal: View {
+    let inRate: Double?
+    let outRate: Double?
+    let stacked: Bool
+    let width: CGFloat?
+
+    var body: some View {
+        let down = "↓ " + Format.rate(inRate), up = "↑ " + Format.rate(outRate)
+        HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
+            Text("Network").font(.headline)
+            Group {
+                if stacked {
+                    Text(down + "   " + up)
+                } else {
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        Text(down)
+                        Text(up)
+                    }
+                }
+            }
+            .font(.body.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .frame(width: width, alignment: .leading)
+        .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Network, in \(Format.rate(inRate)), out \(Format.rate(outRate))")
     }
 }
 

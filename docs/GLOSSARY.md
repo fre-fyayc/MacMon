@@ -26,3 +26,5 @@ One name per idea, used in buttons, menus, headers, tooltips and VoiceOver.
 | CPU graph | The menu bar's small graph of the last 2½ minutes of CPU | sparkline, chart |
 | Open at Login | Start MacMon when you log in (Settings > General) | autostart, launch at login |
 | GPU | Share of the graphics processor's time, for the Mac or one app | graphics, GPU load |
+| Network | Data in (↓) and out (↑) over Wi-Fi and Ethernet, for the whole Mac, per second | bandwidth, traffic |
+| Show Network | Whether the header shows Network (View menu, ⌥⌘N; Settings) | |

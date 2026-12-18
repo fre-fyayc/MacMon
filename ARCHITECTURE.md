@@ -1,7 +1,7 @@
 # MacMon architecture
 
 ## Targets
-- `MacMonKit` (no UI): `ProcessSampler` (libproc, per-process CPU and memory), `SystemSampler` (Mach totals), `AppGrouping` (processes → apps), `LoadLevel`, `RingBuffer`, `GPUSampler` (IOKit: the accelerator's Device Utilization %, and per-pid `accumulatedGPUTime` from its GPU clients; ~1.5 ms, only with the per-process samples). Unit tests in `Tests/MacMonKitTests`.
+- `MacMonKit` (no UI): `ProcessSampler` (libproc, per-process CPU and memory), `SystemSampler` (Mach totals), `AppGrouping` (processes → apps), `LoadLevel`, `RingBuffer`, `GPUSampler` (IOKit: the accelerator's Device Utilization %, and per-pid `accumulatedGPUTime` from its GPU clients; ~1.5 ms, only with the per-process samples), `NetworkSampler` (getifaddrs, physical interfaces, wrapping 32-bit deltas). Unit tests in `Tests/MacMonKitTests`.
 - `MacMon` (app): depends on MacMonKit. Never the other way.
 
 ## App layers

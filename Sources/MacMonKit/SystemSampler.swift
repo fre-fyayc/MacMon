@@ -13,11 +13,16 @@ public struct SystemTotals: Sendable, Equatable {
     public var pressure: MemoryPressure
     /// 0–100; `nil` when the Mac doesn't report it (S-020). Set by the app from `GPUSampler`.
     public var gpuPercent: Double?
+    /// Bytes per second over the physical interfaces (S-021); `nil` until measured.
+    public var networkIn: Double?
+    public var networkOut: Double?
 
     public init(cpuPercent: Double?, memoryUsed: UInt64, memoryTotal: UInt64, pressure: MemoryPressure,
-                gpuPercent: Double? = nil) {
+                gpuPercent: Double? = nil, networkIn: Double? = nil, networkOut: Double? = nil) {
         self.cpuPercent = cpuPercent
         self.gpuPercent = gpuPercent
+        self.networkIn = networkIn
+        self.networkOut = networkOut
         self.memoryUsed = memoryUsed
         self.memoryTotal = memoryTotal
         self.pressure = pressure

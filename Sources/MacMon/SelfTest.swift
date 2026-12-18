@@ -93,6 +93,8 @@ enum SelfTest {
             monitor.tick()
             check("GPU per app is measured", monitor.apps.contains { $0.gpuPercent != nil },
                   "\(monitor.apps.filter { $0.gpuPercent != nil }.count) apps with GPU")
+            // S-021: network in and out, for the whole Mac.
+            check("totals have network", (t.networkIn ?? -1) >= 0 && (t.networkOut ?? -1) >= 0)
             // S-020
             check("totals have GPU", t.gpuPercent.map { (0...100).contains($0) } ?? false)
 

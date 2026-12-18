@@ -47,7 +47,11 @@ enum SeedData {
     static func prepare(page: String) {
         let state = ListState.shared
         state.search = ""
-        if let monitor { show(in: monitor, loading: page == "window-loading") }
+        if let monitor {
+            show(in: monitor, loading: page == "window-loading")
+            // Not saved: seed runs never write settings (Monitor.frozen).
+            monitor.showNetwork = page == "window-network"
+        }
         switch page {
         case "window-expanded":
             // Safari open (web content under it), one of its processes selected.
@@ -77,6 +81,7 @@ enum SeedData {
         monitor.show(seed: AppGrouping.group(seed),
                      totals: SystemTotals(cpuPercent: loading ? nil : 61.2, memoryUsed: 14 * gb + 200 * mb,
                                           memoryTotal: 32 * gb, pressure: .normal,
-                                          gpuPercent: loading ? nil : 23.0))
+                                          gpuPercent: loading ? nil : 23.0,
+                                          networkIn: loading ? nil : 1_240_000, networkOut: loading ? nil : 86_000))
     }
 }

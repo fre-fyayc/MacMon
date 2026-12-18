@@ -14,7 +14,7 @@ struct MenuBarPanel: View {
     var body: some View {
         @Bindable var monitor = monitor
         VStack(alignment: .leading, spacing: 0) {
-            TotalsHeader(totals: monitor.totals, stacked: true)
+            TotalsHeader(totals: monitor.totals, showNetwork: monitor.showNetwork, stacked: true)
             Divider()
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack {

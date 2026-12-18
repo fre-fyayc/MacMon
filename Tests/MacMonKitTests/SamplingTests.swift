@@ -164,3 +164,16 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     #expect(groups[2].gpuPercent == nil)
     #expect(groups[1].processes.first?.pid == 11)
 }
+
+// MARK: - S-021 network
+
+@Test func networkCountersWrapAndRates() {
+    #expect(NetworkSampler.delta(10, 25) == 15)
+    #expect(NetworkSampler.delta(UInt32.max - 4, 5) == 10)  // wrapped at 4 GB
+    let net = NetworkSampler()
+    #expect(net.rates() == nil)
+    usleep(300_000)
+    let rates = net.rates()
+    #expect(rates != nil)
+    #expect((rates?.in ?? -1) >= 0 && (rates?.out ?? -1) >= 0)
+}

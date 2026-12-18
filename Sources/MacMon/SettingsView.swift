@@ -95,8 +95,9 @@ struct GeneralSettings: View {
         }
         Section {
             Toggle("Show system processes", isOn: $monitor.showSystem)
+            Toggle("Show network", isOn: $monitor.showNetwork)
         } footer: {
-            Text("Processes that belong to no app: background services and the kernel. The totals always count them.")
+            Text("System: processes that belong to no app, like background services and the kernel; the totals always count them. Network: data in and out over Wi-Fi and Ethernet, for the whole Mac.")
                 .foregroundStyle(.secondary)
         }
         LoginSection()

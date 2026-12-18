@@ -25,7 +25,7 @@ struct MacMonApp: App {
                 .themed()
                 .noInitialFocus()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 680, minHeight: 360)
+                .frame(minWidth: monitor.showNetwork ? 776 : 680, minHeight: 360)
                 .modifier(StartOnce(monitor: monitor))
         }
         .defaultSize(width: 760, height: 600)
@@ -50,6 +50,8 @@ struct MacMonApp: App {
                     Text("GPU").tag(SortKey.gpu).keyboardShortcut("3")
                 }
                 Toggle("Show System Processes", isOn: Binding { monitor.showSystem } set: { monitor.showSystem = $0 })
+                Toggle("Show Network", isOn: Binding { monitor.showNetwork } set: { monitor.showNetwork = $0 })
+                    .keyboardShortcut("n", modifiers: [.command, .option])
             }
         }
 

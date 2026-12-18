@@ -309,7 +309,8 @@ Depends: S-005
 Acceptance:
 - [unit] System totals from interface counters (`getifaddrs` `if_data`); per app only if a public API is found (research first).
 - [snap] Network totals appear in the header when turned on.
-Status: todo
+Note: per app needs Apple's private NetworkStatistics framework; not done. Turned on with View > Show Network (⌥⌘N) or Settings > General.
+Status: done
 
 ---
 

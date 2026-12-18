@@ -39,6 +39,12 @@ final class Monitor {
         didSet { UserDefaults.standard.set(panelCount, forKey: "panelCount") }
     }
 
+    /// S-021: whether the header shows network in and out. Off by default.
+    /// Seed and snapshot runs change it without saving.
+    var showNetwork: Bool = UserDefaults.standard.bool(forKey: "showNetwork") {
+        didSet { if !frozen { UserDefaults.standard.set(showNetwork, forKey: "showNetwork") } }
+    }
+
     /// S-012: whether the System row is in the list. Totals count it either way.
     var showSystem: Bool = UserDefaults.standard.object(forKey: "showSystem") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showSystem, forKey: "showSystem") }
@@ -81,6 +87,8 @@ final class Monitor {
     @ObservationIgnored private let processes = ProcessSampler()
     /// GPU use (S-020, S-022), read only with the per-process samples.
     @ObservationIgnored private let gpu = GPUSampler()
+    /// Network totals (S-021), read with the per-process samples.
+    @ObservationIgnored private let network = NetworkSampler()
     /// For the window: CPU since the last window tick.
     @ObservationIgnored private let system = SystemSampler()
     /// For the menu bar: CPU averaged over the last 5 s.
@@ -158,6 +166,7 @@ final class Monitor {
     private func resumeDetail() {
         let primed = processes.sample()
         _ = gpu.perProcess()
+        _ = network.rates()
         var totals = system.sample()
         totals.gpuPercent = gpu.utilization()
         // S-019: on first open, show the apps at once with their memory and
@@ -184,6 +193,10 @@ final class Monitor {
         var groups = AppGrouping.group(samples, sortedBy: sortKey)
         var now = system.sample()
         now.gpuPercent = gpu.utilization()
+        if let rates = network.rates() {
+            now.networkIn = rates.in
+            now.networkOut = rates.out
+        }
         // Processes MacMon can't read still use CPU. Give what is left over to System.
         if let total = now.cpuPercent {
             let readable = groups.reduce(0) { $0 + ($1.cpuPercent ?? 0) }
@@ -240,6 +253,13 @@ enum Format {
         if gb >= 1 { return gb.formatted(.number.precision(.fractionLength(1))) + " GB" }
         let mb = Double(bytes) / 1_048_576
         return mb.formatted(.number.precision(.fractionLength(0))) + " MB"
+    }
+
+    /// Network speed in decimal units, like the Finder and Network Utility: "85 KB/s", "1,2 MB/s".
+    static func rate(_ bytesPerSecond: Double?) -> String {
+        guard let b = bytesPerSecond else { return "–" }
+        if b >= 1_000_000 { return (b / 1_000_000).formatted(.number.precision(.fractionLength(1))) + " MB/s" }
+        return (b / 1_000).formatted(.number.precision(.fractionLength(0))) + " KB/s"
     }
 
     static func gigabytes(_ bytes: UInt64, digits: Int = 1) -> String {

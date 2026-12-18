@@ -217,13 +217,13 @@ Acceptance:
 Status: todo
 
 ### S-017 Color only what is under heavy load
-As the user, an app using over 50 % CPU or over 2 GB of memory stands out; everything else stays calm.
+As the user, an app under heavy load stands out; everything else stays calm. Limits (changed 2026-12-18, because CPU is a share of the whole Mac): app CPU 25 % orange / 50 % red, app memory 10 % / 20 % of installed, Mac total CPU 70 % / 90 %.
 Screens: window, popover
 Depends: S-003
 Acceptance:
-- [snap] Bars use the accent color normally, orange above the threshold, red above 90 % CPU / 4 GB.
+- [snap] Bars use the accent color normally, orange above the high limit, red above the critical one (LoadLevel, unit-tested).
 - [snap] Colors are never the only signal: the number is also shown in semibold.
-Status: todo
+Status: done
 
 ### S-018 Have a real app icon
 Screens: window, menubar

@@ -88,3 +88,21 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
     let cpu = s.cpuPercent()
     #expect(cpu != nil && cpu! >= 0 && cpu! <= 100)
 }
+
+// MARK: - S-017 load levels
+
+@Test func loadLevels() {
+    #expect(LoadLevel.cpu(nil) == .normal)
+    #expect(LoadLevel.cpu(24.9) == .normal)
+    #expect(LoadLevel.cpu(25) == .high)
+    #expect(LoadLevel.cpu(50) == .critical)
+    let gb: UInt64 = 1 << 30
+    #expect(LoadLevel.memory(3 * gb, of: 32 * gb) == .normal)
+    #expect(LoadLevel.memory(4 * gb, of: 32 * gb) == .high)
+    #expect(LoadLevel.memory(7 * gb, of: 32 * gb) == .critical)
+    #expect(LoadLevel.memory(1, of: 0) == .normal)
+    #expect(LoadLevel(MemoryPressure.warning) == .high)
+    #expect(LoadLevel.totalCPU(61) == .normal)
+    #expect(LoadLevel.totalCPU(75) == .high)
+    #expect(LoadLevel.totalCPU(95) == .critical)
+}

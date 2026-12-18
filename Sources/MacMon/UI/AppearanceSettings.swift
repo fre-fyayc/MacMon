@@ -1,3 +1,4 @@
+import MacMonKit
 import SwiftUI
 
 /// Settings > Appearance: the accent color. Light and dark mode follow the Mac.
@@ -26,19 +27,33 @@ struct AppearanceSettings: View {
     }
 }
 
-/// A small sample window in the chosen accent: a sidebar, two tasks, a tag,
-/// a button, and a switch. It redraws as people pick a color.
-/// Swap the sample words for ones from this app.
+/// A small MacMon window in the chosen accent: the totals and three apps,
+/// one of them under heavy load, so people see the accent next to the load
+/// color. It redraws as people pick a color.
 private struct AccentPreview: View {
-    private let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    private let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.xs) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Circle().fill(.quaternary).frame(width: 8, height: 8)
+                }
+                Text("Apps").font(.caption.weight(.semibold)).padding(.leading, Space.sm)
+            }
+            .padding(.bottom, Space.md)
+            HStack(spacing: Space.xl) {
+                total("CPU", "38 %", 0.38)
+                total("Memory", "14 of 32 GB", 0.44)
+            }
+            .padding(.bottom, Space.md)
             Divider()
-            content
+            row("Xcode", symbol: "hammer.fill", cpu: "31,0 %", fraction: 0.31, load: .high)
+            row("Safari", symbol: "safari.fill", cpu: "4,2 %", fraction: 0.042, load: .normal)
+            row("Music", symbol: "music.note", cpu: "1,1 %", fraction: 0.011, load: .normal)
         }
-        .frame(height: 152)
+        .padding(Space.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(.background, in: shape)
         .clipShape(shape)
         .overlay(shape.strokeBorder(.separator, lineWidth: 1))
@@ -47,85 +62,28 @@ private struct AccentPreview: View {
         .accessibilityLabel("Preview of the accent color")
     }
 
-    private var sidebar: some View {
+    private func total(_ title: String, _ value: String, _ fraction: Double) -> some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                ForEach(0..<3, id: \.self) { _ in
-                    Circle().fill(.quaternary).frame(width: 8, height: 8)
-                }
+                Text(title).font(.caption.weight(.semibold))
+                Text(value).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
-            .padding(.leading, Space.xs)
-            .padding(.bottom, Space.sm)
-            sidebarRow("Inbox", symbol: "tray", selected: true)
-            sidebarRow("Today", symbol: "star", selected: false)
-            sidebarRow("Done", symbol: "checkmark.circle", selected: false)
-            Spacer(minLength: 0)
+            Meter(fraction: fraction, tint: Palette.accent, height: 4)
         }
-        .padding(Space.sm)
-        .frame(width: 128)
-        .background(.background.secondary)
     }
 
-    private func sidebarRow(_ title: String, symbol: String, selected: Bool) -> some View {
-        Label(title, systemImage: symbol)
-            .font(.callout)
-            .foregroundStyle(selected ? Palette.onAccent : .primary)
-            .padding(.horizontal, Space.sm)
-            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
-            .background(selected ? Palette.accent : .clear,
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: Space.sm) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Inbox").font(.headline)
-                Spacer()
-                Text("1 left").font(.caption).foregroundStyle(Palette.accentText)
-            }
-            task("Pick a color", done: true)
-            task("Ship the first build", done: false, tag: "Today")
-            Spacer(minLength: 0)
-            // Drawn, not real controls: the preview is a picture, and real
-            // controls turn gray when the window is not in front.
-            HStack {
-                Label("Add Task", systemImage: "plus")
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(Palette.onAccent)
-                    .padding(.horizontal, Space.md)
-                    .frame(height: 24)
-                    .background(Palette.accent, in: Capsule())
-                Spacer()
-                Text("Focus").font(.caption).foregroundStyle(.secondary)
-                Capsule()
-                    .fill(Palette.accent)
-                    .frame(width: 28, height: 16)
-                    .overlay(alignment: .trailing) {
-                        Circle().fill(.white).padding(2).shadow(color: .black.opacity(0.2), radius: 1, y: 1)
-                    }
-            }
-        }
-        .padding(Space.md)
-    }
-
-    private func task(_ title: String, done: Bool, tag: String? = nil) -> some View {
+    private func row(_ name: String, symbol: String, cpu: String, fraction: Double, load: LoadLevel) -> some View {
         HStack(spacing: Space.sm) {
-            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(done ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
-            Text(title)
-                .strikethrough(done)
-                .foregroundStyle(done ? .secondary : .primary)
+            Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 16)
+            Text(name)
             Spacer()
-            if let tag {
-                Text(tag)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Palette.accentText)
-                    .padding(.horizontal, Space.sm)
-                    .padding(.vertical, 2)
-                    .background(Palette.accent.opacity(0.15), in: Capsule())
-            }
+            Text(cpu)
+                .monospacedDigit()
+                .fontWeight(LoadColor.weight(load))
+            Meter(filled: Meter.points(fraction), tint: LoadColor.of(load), height: 4, width: Meter.rowWidth)
         }
         .font(.callout)
+        .frame(height: 24)
     }
 }
 

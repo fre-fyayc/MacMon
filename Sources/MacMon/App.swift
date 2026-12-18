@@ -38,6 +38,11 @@ struct MacMonApp: App {
         .commands {
             CommandGroup(replacing: .newItem) {}
             AppsCommands(monitor: monitor, state: ListState.shared)
+            CommandGroup(after: .pasteboard) {
+                Divider()
+                Button("Find") { ListState.shared.findRequested = true }
+                    .keyboardShortcut("f")
+            }
             CommandGroup(after: .toolbar) {
                 Picker("Sort by", selection: Binding { monitor.sortKey } set: { monitor.sortKey = $0 }) {
                     Text("CPU").tag(SortKey.cpu).keyboardShortcut("1")

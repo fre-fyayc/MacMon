@@ -185,7 +185,7 @@ UX:
 - States: no match -> "No Results for “xyz”" (ContentUnavailableView.search); totals header still shows the whole Mac
 - Words: placeholder "Search apps and processes"
 - Access: ⌘F focuses the field; ↓ from the field moves into the list
-Status: todo
+Status: done (window-search, window-noresults snapshots)
 
 ### S-012 Hide or show system processes
 As the user, I choose whether daemons and other processes without an app appear as a "System" group.

@@ -47,6 +47,15 @@ enum SeedData {
             // Safari open (web content under it), one of its processes selected.
             state.expanded = ["/Applications/Safari.app"]
             state.selection = RowID.process(502)
+        case "window-search":
+            // "node" matches a process inside Terminal: Terminal stays, opened.
+            state.expanded = []
+            state.selection = nil
+            state.search = "node"
+        case "window-noresults":
+            state.expanded = []
+            state.selection = nil
+            state.search = "Photoshop"
         default:
             state.expanded = []
             state.selection = RowID.app("/Applications/Xcode.app")

@@ -4,12 +4,21 @@ import SwiftUI
 /// The main window: Mac totals, then one row per app (S-003, S-004, S-005).
 struct ContentView: View {
     @Environment(Monitor.self) private var monitor
+    @Environment(ListState.self) private var state
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
+        @Bindable var state = state
         VStack(spacing: 0) {
             TotalsHeader(totals: monitor.totals)
             Divider()
             AppTable()
+        }
+        // S-011: live filter by app or process name; Escape clears.
+        .searchable(text: $state.search, placement: .toolbar, prompt: "Search apps and processes")
+        .searchFocused($searchFocused)
+        .onChange(of: state.findRequested) { _, requested in
+            if requested { searchFocused = true; state.findRequested = false }
         }
         .windowVisibility { monitor.windowVisible = $0 }
         .modifier(ForceQuitAlert())

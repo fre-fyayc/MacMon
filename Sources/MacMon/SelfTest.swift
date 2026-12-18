@@ -63,6 +63,15 @@ enum SelfTest {
             check("Force Quit explains a missing permission", refused == "You don't have permission to quit “launchd”.",
                   refused ?? "nil")
 
+            // S-011: search keeps matching apps, and apps with a matching process.
+            let search = ListState()
+            search.search = "MacMon"
+            let found = ListRow.build(apps: apps, memoryTotal: monitor.totals.memoryTotal, state: search, showSystem: true)
+            check("search finds MacMon", found.contains { if case .app(let a) = $0 { a.name == "MacMon" } else { false } })
+            search.search = "zz-no-such-app-zz"
+            check("search with no match is empty",
+                  ListRow.build(apps: apps, memoryTotal: monitor.totals.memoryTotal, state: search, showSystem: true).isEmpty)
+
             // S-004
             monitor.sortKey = .memory
             let byMemory = monitor.apps

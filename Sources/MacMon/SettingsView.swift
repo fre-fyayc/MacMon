@@ -1,14 +1,12 @@
 import SwiftUI
 
-/// The Settings window (Command-Comma). One tab per topic, at most about
-/// six. Each tab is a grouped Form that sizes to its content, so the
-/// window grows to fit and shows no scroll bar it does not need.
+/// The Settings window (Command-Comma). One tab per topic. Each tab is a
+/// grouped Form that sizes to its content.
 struct SettingsView: View {
-    @Environment(AppModel.self) private var model
+    @Bindable private var state = SettingsState.shared
 
     var body: some View {
-        @Bindable var model = model
-        TabView(selection: $model.settingsTab) {
+        TabView(selection: $state.tab) {
             ForEach(SettingsTab.allCases) { tab in
                 page(tab)
                     .tabItem { Label(tab.title, systemImage: tab.symbol) }
@@ -28,7 +26,16 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .fitsContent()
-        .frame(width: 520)
+        .frame(width: 480)
+    }
+}
+
+/// Which Settings tab is open. It reopens on the last one.
+@Observable
+final class SettingsState {
+    static let shared = SettingsState()
+    var tab: SettingsTab = SettingsTab(rawValue: UserDefaults.standard.string(forKey: "settings.tab") ?? "") ?? .general {
+        didSet { UserDefaults.standard.set(tab.rawValue, forKey: "settings.tab") }
     }
 }
 
@@ -54,11 +61,19 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 }
 
 struct GeneralSettings: View {
-    @AppStorage("confirmDelete") private var confirmDelete = true
+    @Environment(Monitor.self) private var monitor
 
     var body: some View {
-        Section("Items") {
-            Toggle("Ask before deleting items", isOn: $confirmDelete)
+        @Bindable var monitor = monitor
+        Section {
+            Picker("Refresh every", selection: $monitor.interval) {
+                Text("1 second").tag(1.0)
+                Text("2 seconds").tag(2.0)
+                Text("5 seconds").tag(5.0)
+            }
+        } footer: {
+            Text("Less often uses less energy. In the menu bar, MacMon reads only the total CPU.")
+                .foregroundStyle(.secondary)
         }
     }
 }

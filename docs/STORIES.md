@@ -26,7 +26,7 @@ Acceptance:
 - [unit] Sample buffers are reused between ticks (no growth over 1,000 ticks in a test).
 - [unit] Processes owned by root or other users can't be read without admin rights (`ps`/`top` are setuid root). MacMon skips them and gives the System row the CPU that is left over: total CPU minus every readable process. Its tooltip says "Includes processes MacMon can't read without admin rights." (Found 2026-12-18: about 180 of 551 processes are owned by root or other users.)
 - [manual] With the window open at a 2 s refresh, MacMon uses under 1 % CPU and under 40 MB of memory in Activity Monitor.
-Status: todo
+Status: done
 
 ### S-002 Group processes under the app they belong to
 As the user, I see Chrome's renderers and helpers counted as "Chrome", not as 30 rows.
@@ -39,7 +39,7 @@ Acceptance:
   that has one; if none (launchd children, daemons) it belongs to the "System" group.
 - [unit] Group CPU % and memory are the sum of their processes.
 - [unit] The app name and icon come from the bundle (`NSWorkspace` icon cached per bundle path, loaded once).
-Status: todo
+Status: done
 
 ### S-003 See the apps that use the most, in the main window
 As the user, I open MacMon and see one row per app: icon, name, CPU %, memory,
@@ -57,7 +57,7 @@ UX:
 - States: first tick shows Memory and "–" for CPU (S-019); hundreds of processes collapse into ~40 App rows; long names truncate in the middle with the full name in a tooltip; an app that quits fades out
 - Words: column headers "App", "CPU", "Memory"; values "12.4 %", "1.3 GB", "640 MB"; window title "MacMon"
 - Access: arrow keys move the selection; VoiceOver reads a row as "Safari, CPU 12.4 percent, Memory 1.3 gigabytes"; bars are decorative (hidden from VoiceOver), the number carries the meaning
-Status: todo
+Status: done
 
 ### S-004 Sort the list by CPU or memory
 As the user, I click the "CPU" or "Memory" column header (or use View > Sort by
@@ -74,7 +74,7 @@ UX:
 - States: the active header shows in the accent color with a down chevron
 - Words: menu "Sort by" with "CPU" and "Memory"; header tooltip "Sort by CPU, highest first (⌘1)"
 - Access: ⌘1 / ⌘2; VoiceOver reads the header as "CPU, sorted, highest first"
-Status: todo
+Status: done
 
 ### S-005 See system totals at the top of the window
 As the user, I see total CPU use and memory used out of installed memory, with memory pressure, above the app list.
@@ -90,7 +90,7 @@ UX:
 - States: under Warning or Critical memory pressure, the label "Memory pressure: Warning" appears next to the bar, so color is never the only signal
 - Words: "CPU 23 %", "Memory 14.2 of 32 GB"; tooltip on memory "Memory pressure: Normal"
 - Access: VoiceOver reads "Total CPU 23 percent" and "Memory 14.2 of 32 gigabytes used, pressure normal"
-Status: todo
+Status: done
 
 ### S-006 Keep MacMon in the menu bar with total CPU %
 As the user, closing the window leaves MacMon running: the menu bar shows its icon and the total CPU %. Clicking it, then "Open MacMon", brings the window back.
@@ -106,7 +106,7 @@ UX:
 - States: the first time the window closes, no alert; the menu bar item is the explanation
 - Words: "Open MacMon", "Settings…" (from M4), "Quit MacMon"; label "23%"
 - Access: VoiceOver reads the menu bar item as "MacMon, CPU 23 percent"
-Status: todo
+Status: doing (built; check by hand: Dock icon hides on close, Open MacMon brings the window back)
 
 ### S-007 Use almost nothing while hidden
 As the user, I want MacMon to cost nearly nothing when I'm not looking at it.
@@ -117,7 +117,8 @@ Acceptance:
 - [unit] When the window or popover opens, per-process sampling starts on the next tick; it stops when both are hidden.
 - [unit] The timer uses a tolerance of at least 10 % of the interval so macOS can coalesce wakeups.
 - [manual] Hidden in the menu bar, MacMon shows 0.0–0.2 % CPU in Activity Monitor and a low energy impact.
-Status: todo
+- Note (2026-12-18, tools/measure.sh): with the label frozen, menu bar only is 0.15 %. Each change of the menu bar number costs macOS ~12 ms to redraw (2 displays), so updating it every 2 s adds ~0.6 %. MenuBarExtra was worse (~3 %), so the item is plain AppKit with a cached bitmap per value.
+Status: doing (menu bar only measures 0.7–0.8 % CPU; the label redraw costs ~0.6 %, see the note in S-007)
 
 ---
 

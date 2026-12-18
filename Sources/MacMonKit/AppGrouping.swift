@@ -36,8 +36,9 @@ public enum AppGrouping {
         return last.hasSuffix(".app") ? String(last.dropLast(4)) : last
     }
 
-    /// Groups processes by app. Order of lookup for each process:
-    /// the responsible process's app, its own app, then the first parent with an app.
+    /// Groups processes by app. Order of lookup for each process: its own app,
+    /// the responsible process's app (Safari for its web content), then the
+    /// first parent with an app (Terminal for a shell command).
     /// Processes with none of those go to the System group.
     public static func group(_ samples: [ProcessSample], sortedBy key: SortKey = .cpu) -> [AppGroup] {
         var byPID: [Int32: Int] = [:]
@@ -50,8 +51,8 @@ public enum AppGrouping {
         }
 
         func owner(of s: ProcessSample) -> String? {
-            if s.responsiblePID != s.pid, let b = bundle(ofPID: s.responsiblePID) { return b }
             if let b = bundlePath(for: s.path) { return b }
+            if s.responsiblePID != s.pid, let b = bundle(ofPID: s.responsiblePID) { return b }
             var ppid = s.parentPID
             var steps = 0
             while ppid > 1, steps < 32, let i = byPID[ppid] {
@@ -75,7 +76,12 @@ public enum AppGrouping {
             groups[id] = g
         }
 
-        var result = Array(groups.values)
+        return sorted(Array(groups.values), by: key)
+    }
+
+    /// Apps and the processes inside each, highest first by `key`.
+    public static func sorted(_ groups: [AppGroup], by key: SortKey) -> [AppGroup] {
+        var result = groups
         for i in result.indices { result[i].processes.sort(by: order(key)) }
         result.sort(by: order(key))
         return result

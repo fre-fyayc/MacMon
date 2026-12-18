@@ -1,12 +1,15 @@
 # MacMon
 
-A native macOS app in SwiftUI. It runs on this Mac only, with a local
-SwiftData database and no server.
+A native macOS resource monitor in SwiftUI: processes grouped by app, CPU
+and memory, a main window plus a menu bar item. No database: settings live
+in UserDefaults, samples in memory. Using very little CPU and memory itself
+is the main goal; measure it with `tools/measure.sh` after any change to
+sampling, the list, or the menu bar item.
 
 ## Layout
 
-- `Sources/MacMon/` the app. `App.swift` has the window, menus, and the database location.
-- `Sources/MacMonKit/` rules and data logic with no SwiftUI. Tests in `Tests/MacMonKitTests/`.
+- `Sources/MacMon/` the app. `App.swift` window and menus, `Monitor.swift` the sampling loop, `StatusItem.swift` the menu bar item (plain AppKit on purpose: see its comment).
+- `Sources/MacMonKit/` sampling (libproc, Mach) and grouping by app, with no SwiftUI. Tests in `Tests/MacMonKitTests/`.
 - `Package.swift` a Swift package. There is no Xcode project.
 - `build.sh` builds, signs, and installs `~/Applications/MacMon.app`.
 - `Icon/AppIcon.icon` the app icon, an Icon Composer file (JSON plus SVG layers). `build.sh` compiles it with `tools/make_icon.sh`; `tools/icon_review.sh` renders every look into one PNG.
@@ -16,12 +19,12 @@ SwiftData database and no server.
 
 - Build and install: `./build.sh`. Add `--open` to restart the app with the new build. The build shows warnings; fix them.
 - Unit tests: `swift test --scratch-path ~/Library/Developer/MacMon/test-build`.
-- Self-test (the app's real functions on a /tmp store): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
+- Self-test (the app's real sampling on this Mac): `tools/selftest.sh`. Exit 0 when every check passes. Add a check for every story with logic in `SelfTest.swift`.
 - After every UI change, take snapshots with sample data and look at them: `tools/snap.sh`.
-  It writes `/tmp/MacMon-shots/<page>-light.png` and `-dark.png` for every sidebar page, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
+  It writes `/tmp/MacMon-shots/window-light.png` and `-dark.png`, and `settings-<tab>-light.png` and `-dark.png` for every Settings tab, then quits. `APP_SNAPSHOT_PAGES=all,settings tools/snap.sh` limits the pages.
   For a panel, sheet, or popover, add a capture to `Snapshot.swift` like the Settings loop.
-- Snapshots, seed data, and the self-test refuse to run without `APP_STORE` in /tmp.
-- Never test against the real database in `~/Library/Application Support/MacMon/`.
+- Snapshots use fixed sample apps (`SeedData.swift`, `APP_SEED=1`), never this Mac's processes.
+- Own cost: `tools/measure.sh` prints CPU % and memory footprint with the window open and in the menu bar only. Targets: under 1 % open, 0.0–0.2 % menu bar only.
 - Then check the grid: `tools/grid-lint.sh` and `swift tools/check-layout.swift /tmp/MacMon-shots/*-layout.json`. Both print PASS.
 - A change is done when the build has no errors, the grid checks pass, and you looked at the light and dark snapshots.
 

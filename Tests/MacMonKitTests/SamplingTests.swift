@@ -31,16 +31,19 @@ private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ pat
         // A command line child of Xcode.
         p(21, parent: 20, "/usr/bin/clang", cpu: 50, mem: 200),
         p(30, "/usr/sbin/cfprefsd", cpu: nil, mem: 10),
+        // An app started from Terminal is still its own app.
+        p(40, responsible: 50, "/Applications/Notes.app/Contents/MacOS/Notes", cpu: 0, mem: 50),
+        p(50, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal", cpu: 0, mem: 50),
     ]
     let groups = AppGrouping.group(samples, sortedBy: .cpu)
-    #expect(groups.map(\.name) == ["Xcode", "Safari", "System"])
+    #expect(groups.map(\.name) == ["Xcode", "Safari", "Notes", "Terminal", "System"])
     #expect(groups[0].cpuPercent == 52)
     #expect(groups[0].memory == 500)
     #expect(groups[1].processes.map(\.pid) == [11, 10])
-    #expect(groups[2].isSystem && groups[2].cpuPercent == nil)
+    #expect(groups[4].isSystem && groups[4].cpuPercent == nil)
 
     let byMemory = AppGrouping.group(samples, sortedBy: .memory)
-    #expect(byMemory.map(\.name) == ["Safari", "Xcode", "System"])
+    #expect(byMemory.map(\.name) == ["Safari", "Xcode", "Notes", "Terminal", "System"])
 }
 
 // MARK: - S-001 sampler on the real system

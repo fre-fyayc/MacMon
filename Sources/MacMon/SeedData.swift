@@ -1,36 +1,46 @@
 import Foundation
-import SwiftData
+import MacMonKit
 
-/// Sample data for snapshots: APP_SEED=1 with APP_STORE in /tmp fills an empty
-/// store with realistic items (short and long titles, starred and not).
-/// Replace these with your app's own types. Seed only what a person can
-/// create in the app, or the snapshots show features no one can use.
+/// Sample apps for snapshots: APP_SEED=1 shows these instead of live data,
+/// so every snapshot looks the same. They go through the real grouping code.
+/// Only CPU and memory, the two things MacMon measures today.
 @MainActor
 enum SeedData {
-    static func insertIfRequested(into model: AppModel) {
-        guard ProcessInfo.processInfo.environment["APP_SEED"] == "1" else { return }
-        guard Store.isOverridden else {
-            print("APP_SEED ignored: APP_STORE must be a file in /tmp")
-            return
+    static var requested: Bool { ProcessInfo.processInfo.environment["APP_SEED"] == "1" }
+
+    static let gb: UInt64 = 1_073_741_824
+    static let mb: UInt64 = 1_048_576
+
+    static var samples: [ProcessSample] {
+        func p(_ pid: Int32, _ path: String, cpu: Double?, mem: UInt64, parent: Int32 = 1, responsible: Int32? = nil) -> ProcessSample {
+            ProcessSample(pid: pid, parentPID: parent, responsiblePID: responsible ?? pid,
+                          name: String(path.split(separator: "/").last ?? ""), path: path,
+                          cpuPercent: cpu, memory: mem)
         }
-        let context = model.container.mainContext
-        guard ((try? context.fetchCount(FetchDescriptor<Item>())) ?? 0) == 0 else { return }
-        let samples: [(String, Bool)] = [
-            ("Book the dentist", false),
-            ("Read the article about local-first software and write down three ideas worth trying", true),
-            ("Renew passport", false),
-            ("Plan the weekend trip", true),
-            ("Call Anna", false),
-            ("Back up the photo library to the external drive before the trip", false),
-            ("Groceries", false),
-            ("Draft the quarterly review", true),
+        let webContent = "/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent"
+        return [
+            p(501, "/Applications/Safari.app/Contents/MacOS/Safari", cpu: 3.2, mem: 420 * mb),
+            p(502, webContent, cpu: 9.8, mem: 1 * gb + 200 * mb, responsible: 501),
+            p(503, webContent, cpu: 1.1, mem: 380 * mb, responsible: 501),
+            p(510, "/Applications/Xcode.app/Contents/MacOS/Xcode", cpu: 6.4, mem: 2 * gb + 300 * mb),
+            p(511, "/usr/bin/swift-frontend", cpu: 22.5, mem: 900 * mb, parent: 510),
+            p(512, "/Applications/Xcode.app/Contents/Developer/usr/bin/sourcekit-lsp", cpu: 1.8, mem: 640 * mb),
+            p(520, "/System/Applications/Music.app/Contents/MacOS/Music", cpu: 2.1, mem: 310 * mb),
+            p(530, "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder", cpu: 0.3, mem: 190 * mb),
+            p(540, "/System/Applications/Mail.app/Contents/MacOS/Mail", cpu: 0.4, mem: 520 * mb),
+            p(550, "/System/Applications/Notes.app/Contents/MacOS/Notes", cpu: 0.1, mem: 140 * mb),
+            p(560, "/System/Applications/Calendar.app/Contents/MacOS/Calendar", cpu: nil, mem: 96 * mb),
+            p(570, "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal", cpu: 0.6, mem: 88 * mb),
+            p(571, "/opt/homebrew/bin/node", cpu: 4.7, mem: 260 * mb, parent: 570, responsible: 570),
+            p(100, "/usr/sbin/cfprefsd", cpu: 0.2, mem: 12 * mb),
+            p(101, "/usr/libexec/trustd", cpu: 0.1, mem: 18 * mb),
+            p(102, "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer", cpu: 7.9, mem: 1 * gb),
         ]
-        for (index, sample) in samples.enumerated() {
-            let item = Item(title: sample.0)
-            item.isStarred = sample.1
-            item.createdAt = Date.now.addingTimeInterval(Double(-index) * 3_600)
-            context.insert(item)
-        }
-        try? context.save()
+    }
+
+    static func show(in monitor: Monitor) {
+        monitor.show(seed: AppGrouping.group(samples),
+                     totals: SystemTotals(cpuPercent: 61.2, memoryUsed: 14 * gb + 200 * mb,
+                                          memoryTotal: 32 * gb, pressure: .normal))
     }
 }

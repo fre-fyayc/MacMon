@@ -1,86 +1,120 @@
 import AppKit
-import SwiftData
+import MacMonKit
 import SwiftUI
 
 // MacMon
 //   MacMon                      the app
-//   APP_STORE=<file> MacMon     use another database (tests, experiments)
-//   APP_SNAPSHOT=<dir> MacMon   save a PNG of every sidebar page and Settings tab in light and dark mode, then quit
-//   APP_SEED=1 MacMon           fill an empty /tmp store with sample items (tools/snap.sh)
-//   MacMon --selftest           run the self-test on a /tmp store and quit with 0 or 1 (tools/selftest.sh)
+//   APP_SNAPSHOT=<dir> MacMon   save PNGs of the window and every Settings tab in light and dark mode, then quit
+//   APP_SEED=1 MacMon           show fixed sample apps instead of live data (tools/snap.sh)
+//   MacMon --selftest           run the self-test and quit with 0 or 1 (tools/selftest.sh)
 //   APP_ACCENT=<id> MacMon      run with another accent from Theme.all (UI/Theme.swift)
-//   APP_GRID=1 MacMon           draw the 8 pt grid and the layout probes over the window
+//   APP_GRID=1 MacMon           draw the grid and the layout probes over the window
+//   APP_CLOSE_WINDOW=1 MacMon   close the window after 4 s, to measure the menu bar state (tools/measure.sh)
 
 @main
 struct MacMonApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @State private var model = AppModel(container: Store.makeContainer())
+    @State private var monitor = Monitor()
 
     var body: some Scene {
         Window("MacMon", id: "main") {
             ContentView()
-                .environment(model)
+                .environment(monitor)
                 .themed()
+                .noInitialFocus()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }
-                .frame(minWidth: 760, minHeight: 480)
+                .frame(minWidth: 520, minHeight: 360)
+                .modifier(StartOnce(monitor: monitor))
         }
-        .modelContainer(model.container)
-        .defaultSize(width: 1100, height: 720)
+        .defaultSize(width: 680, height: 600)
         .windowToolbarStyle(.unified)
         .commands {
-            SidebarCommands()
-            ToolbarCommands()
-            CommandGroup(replacing: .newItem) {
-                Button("New Item") { model.addItem() }
-                    .keyboardShortcut("n")
+            CommandGroup(replacing: .newItem) {}
+            CommandMenu("View") {}
+            CommandGroup(after: .toolbar) {
+                Picker("Sort by", selection: Binding { monitor.sortKey } set: { monitor.sortKey = $0 }) {
+                    Text("CPU").tag(SortKey.cpu).keyboardShortcut("1")
+                    Text("Memory").tag(SortKey.memory).keyboardShortcut("2")
+                }
             }
         }
 
         Settings {
             SettingsView()
-                .environment(model)
+                .environment(monitor)
                 .themed()
         }
         .windowResizability(.contentSize)
     }
 }
 
+/// Starts sampling, the self-test, or snapshot mode, once per launch.
+private struct StartOnce: ViewModifier {
+    let monitor: Monitor
+    @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
+    @MainActor private static var started = false
+
+    func body(content: Content) -> some View {
+        content.task {
+            guard !Self.started else { return }
+            Self.started = true
+            let openWindow = openWindow, openSettings = openSettings
+            StatusItemController.shared.install(
+                openMain: { AppDelegate.showMainWindow(openWindow) },
+                openSettings: { openSettings() })
+            if SeedData.requested {
+                SeedData.show(in: monitor)
+            } else {
+                monitor.start()
+            }
+            // tools/measure.sh: close the window, to measure MacMon sitting in the menu bar.
+            if ProcessInfo.processInfo.environment["APP_CLOSE_WINDOW"] == "1" {
+                Task { try? await Task.sleep(for: .seconds(4)); NSApp.windows.first(where: AppDelegate.isMain)?.close() }
+            }
+            SelfTest.runIfRequested(monitor: monitor)
+            Snapshot.runIfRequested(monitor: monitor, openSettings: openSettings)
+        }
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var closeToken: NSObjectProtocol?
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Started from a terminal, the process is not a foreground app yet.
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
+        // Closing the main window leaves MacMon in the menu bar, without a Dock icon.
+        closeToken = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: nil, queue: .main
+        ) { note in
+            // Delivered on the main queue, so the window stays on the main thread.
+            nonisolated(unsafe) let object = note.object
+            MainActor.assumeIsolated {
+                guard let window = object as? NSWindow, AppDelegate.isMain(window) else { return }
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Clicking the Dock icon with no window open brings the window back.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool { true }
 
     /// The self-test's result becomes the exit code, after a normal quit.
     func applicationWillTerminate(_ notification: Notification) {
         if SelfTest.requested { exit(SelfTest.exitCode) }
     }
-}
 
-/// Where the data lives: ~/Library/Application Support/MacMon/MacMon.store
-enum Store {
-    /// True when APP_STORE points somewhere else (tests, snapshots, seed data).
-    static var isOverridden: Bool {
-        !(ProcessInfo.processInfo.environment["APP_STORE"] ?? "").isEmpty
+    static func isMain(_ window: NSWindow) -> Bool {
+        window.identifier?.rawValue.hasPrefix("main") == true
     }
 
-    static var url: URL {
-        if let path = ProcessInfo.processInfo.environment["APP_STORE"], !path.isEmpty {
-            return URL(fileURLWithPath: path)
-        }
-        let dir = URL.applicationSupportDirectory.appending(path: "MacMon", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "MacMon.store")
-    }
-
-    static func makeContainer() -> ModelContainer {
-        do {
-            return try ModelContainer(for: Item.self, configurations: ModelConfiguration(url: url))
-        } catch {
-            fatalError("Could not open the database at \(url.path): \(error)")
-        }
+    static func showMainWindow(_ openWindow: OpenWindowAction) {
+        NSApp.setActivationPolicy(.regular)
+        openWindow(id: "main")
+        NSApp.activate()
     }
 }

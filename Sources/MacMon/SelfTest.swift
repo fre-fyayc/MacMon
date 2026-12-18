@@ -1,10 +1,9 @@
 import AppKit
-import SwiftData
 import MacMonKit
 
-/// Self-test for agents: runs the app's real functions on a test store,
-/// prints PASS or FAIL per check, and quits with exit code 0 or 1.
-///   APP_STORE=/tmp/MacMon-self.store ~/Applications/MacMon.app/Contents/MacOS/MacMon --selftest
+/// Self-test for agents: runs the app's real sampling on this Mac, prints
+/// PASS or FAIL per check, and quits with exit code 0 or 1.
+///   ~/Applications/MacMon.app/Contents/MacOS/MacMon --selftest
 /// (tools/selftest.sh does this.) Add a check for every story with logic.
 @MainActor
 enum SelfTest {
@@ -14,33 +13,39 @@ enum SelfTest {
     private static var failures = 0
     private static var count = 0
 
-    static func runIfRequested(model: AppModel) {
+    static func runIfRequested(monitor: Monitor) {
         guard requested else { return }
         // Print each line at once, so a crash keeps the lines before it.
         setvbuf(stdout, nil, _IOLBF, 0)
-        guard Store.isOverridden else {
-            print("SELFTEST refused: set APP_STORE to a file in /tmp")
-            finish(code: 1)
-            return
-        }
+        let savedSort = monitor.sortKey
         Task {
-            try? await Task.sleep(for: .seconds(0.5))
-            let context = model.container.mainContext
-            func items() -> [Item] { (try? context.fetch(FetchDescriptor<Item>())) ?? [] }
+            // S-003: the window is open, so every tick samples every process.
+            monitor.windowVisible = true
+            try? await Task.sleep(for: .seconds(1))
+            monitor.tick()
+            let apps = monitor.apps
+            check("the list shows apps", apps.count > 3, "\(apps.count) apps")
+            check("MacMon finds itself as an app", apps.contains { $0.name == "MacMon" })
+            check("CPU sort is highest first",
+                  zip(apps, apps.dropFirst()).allSatisfy { ($0.cpuPercent ?? -1) >= ($1.cpuPercent ?? -1) })
 
-            let before = items().count
-            model.addItem()
-            check("New Item adds one item", items().count == before + 1)
-            check("the new item is selected", model.selection != nil)
+            // S-004
+            monitor.sortKey = .memory
+            let byMemory = monitor.apps
+            check("Memory sort is highest first",
+                  zip(byMemory, byMemory.dropFirst()).allSatisfy { $0.memory >= $1.memory })
+            monitor.sortKey = savedSort
 
-            if let item = items().first(where: { $0.id == model.selection }) {
-                item.isStarred.toggle()
-                check("starring an item marks it starred", item.isStarred)
-                context.delete(item)
-                try? context.save()
-                check("deleting the item removes it", items().count == before)
-            }
-            check("titles are cleaned", ItemTitle.clean("  Buy   milk ") == "Buy milk")
+            // S-005
+            let t = monitor.totals
+            check("totals have CPU", t.cpuPercent.map { (0...100).contains($0) } ?? false)
+            check("memory used is below installed memory", t.memoryUsed > 0 && t.memoryUsed <= t.memoryTotal)
+
+            // S-007: hidden, a tick does no per-process sampling.
+            monitor.windowVisible = false
+            let before = monitor.processTicks
+            monitor.tick(); monitor.tick()
+            check("hidden ticks skip per-process sampling", monitor.processTicks == before)
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

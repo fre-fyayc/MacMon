@@ -253,7 +253,7 @@ Acceptance:
 - [snap] One form page, grouped, native controls, light and dark.
 - [self] Each change applies at once, without a restart.
 - [self] Launch at login uses `SMAppService.mainApp` and reflects its real status.
-Status: todo
+Status: done
 
 ### S-017 Color only what is under heavy load
 As the user, an app under heavy load stands out; everything else stays calm. Limits (changed 2026-12-18, because CPU is a share of the whole Mac): app CPU 25 % orange / 50 % red, app memory 10 % / 20 % of installed, Mac total CPU 70 % / 90 %.

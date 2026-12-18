@@ -23,3 +23,5 @@ One name per idea, used in buttons, menus, headers, tooltips and VoiceOver.
 | Show System Processes | Whether the System row is in the list | include daemons |
 | Top Apps | The 5 apps using the most CPU or memory, in the menu bar panel | top 5, leaders |
 | Menu bar panel | What opens when you click MacMon's menu bar item | popover, dropdown, widget |
+| CPU graph | The menu bar's small graph of the last 2½ minutes of CPU | sparkline, chart |
+| Open at Login | Start MacMon when you log in (Settings > General) | autostart, launch at login |

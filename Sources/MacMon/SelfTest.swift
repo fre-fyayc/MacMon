@@ -1,5 +1,6 @@
 import AppKit
 import MacMonKit
+import ServiceManagement
 
 /// Self-test for agents: runs the app's real sampling on this Mac, prints
 /// PASS or FAIL per check, and quits with exit code 0 or 1.
@@ -125,7 +126,26 @@ enum SelfTest {
             status.style = .graph
             monitor.menuBarTick()
             check("the menu bar graph keeps its spoken text", status.shownText.contains("CPU"), status.shownText)
+            // S-016: each menu bar style applies at once; fewer parts, a narrower item.
+            status.style = .numbers
+            let fullWidth = status.itemWidth
+            status.style = .cpuOnly
+            let cpuWidth = status.itemWidth
+            status.style = .iconOnly
+            let iconWidth = status.itemWidth
+            check("menu bar styles apply at once", fullWidth > cpuWidth && cpuWidth > iconWidth && iconWidth > 0,
+                  "\(fullWidth) > \(cpuWidth) > \(iconWidth)")
             status.style = savedStyle
+
+            // S-016: the panel's app count is kept; Open at Login shows the system's state.
+            let savedCount = monitor.panelCount
+            monitor.panelCount = 3
+            check("the panel app count is remembered", UserDefaults.standard.integer(forKey: "panelCount") == 3)
+            monitor.panelCount = savedCount
+            LoginItem.shared.refresh()
+            let real = SMAppService.mainApp.status
+            check("Open at Login reflects the system", LoginItem.shared.isOn == (real == .enabled || real == .requiresApproval),
+                  "status \(real.rawValue)")
 
             print(failures == 0 ? "SELFTEST PASS \(count) checks" : "SELFTEST FAIL \(failures) of \(count) checks")
             finish(code: failures == 0 ? 0 : 1)

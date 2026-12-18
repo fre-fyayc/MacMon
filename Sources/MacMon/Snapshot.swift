@@ -42,16 +42,13 @@ enum Snapshot {
                 }
             }
             if only == nil || only?.contains("menubar") == true {
-                for dark in [false, true] {
-                    let path = "\(dir)/menubar-\(dark ? "dark" : "light").png"
-                    try? StatusItemController.shared.snapshot(cpu: "61%", memory: "44%", dark: dark)?
-                        .write(to: URL(fileURLWithPath: path))
-                    print("SNAPSHOT \(path)")
-                    // S-015: the CPU graph instead of the number.
-                    let graphPath = "\(dir)/menubar-graph-\(dark ? "dark" : "light").png"
-                    try? StatusItemController.shared.snapshot(cpu: "", memory: "44%", dark: dark, graph: SeedData.cpuHistory)?
-                        .write(to: URL(fileURLWithPath: graphPath))
-                    print("SNAPSHOT \(graphPath)")
+                // S-006, S-015, S-016: every menu bar style.
+                for style in MenuBarStyle.allCases {
+                    for dark in [false, true] {
+                        let path = "\(dir)/menubar-\(style.rawValue)-\(dark ? "dark" : "light").png"
+                        try? StatusItemController.shared.snapshot(style, dark: dark)?.write(to: URL(fileURLWithPath: path))
+                        print("SNAPSHOT \(path)")
+                    }
                 }
             }
             // S-013: the menu bar panel, opened from the real menu bar item.

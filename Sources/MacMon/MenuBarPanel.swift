@@ -6,7 +6,6 @@ import SwiftUI
 /// is open (`Monitor.panelOpen`).
 struct MenuBarPanel: View {
     static let width: CGFloat = 320
-    static let count = 5
 
     @Environment(Monitor.self) private var monitor
     var openMain: () -> Void = {}
@@ -33,7 +32,7 @@ struct MenuBarPanel: View {
                 }
                 .padding(.horizontal, Space.lg)
                 .frame(height: TopAppLine.height)
-                TopAppsList(rows: rows)
+                TopAppsList(rows: rows, count: monitor.panelCount)
             }
             .padding(.vertical, Space.md)
             Divider()
@@ -63,7 +62,7 @@ struct MenuBarPanel: View {
     private var rows: [TopAppRow] {
         let total = monitor.totals.memoryTotal
         return AppGrouping.sorted(monitor.apps.filter { monitor.showSystem || !$0.isSystem }, by: monitor.panelSortKey)
-            .prefix(Self.count)
+            .prefix(monitor.panelCount)
             .map { app in
                 TopAppRow(id: app.id, app: app, name: AppInfo.name(for: app),
                           cpuText: Format.cpu(app.cpuPercent),
@@ -91,6 +90,7 @@ struct TopAppRow: Identifiable, Equatable {
 
 private struct TopAppsList: View {
     let rows: [TopAppRow]
+    let count: Int
 
     var body: some View {
         VStack(spacing: 0) {
@@ -98,7 +98,7 @@ private struct TopAppsList: View {
                 TopAppLine(row: row).equatable()
             }
             // Before the first reading: the same height, so the panel doesn't jump.
-            ForEach(rows.count..<MenuBarPanel.count, id: \.self) { _ in
+            ForEach(min(rows.count, count)..<count, id: \.self) { _ in
                 Color.clear.frame(height: TopAppLine.height)
             }
         }

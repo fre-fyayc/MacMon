@@ -2,9 +2,9 @@ import AppKit
 import MacMonKit
 import SwiftUI
 
-/// What the menu bar item shows next to the gauge (S-015).
+/// What the menu bar item shows next to the gauge (S-015, S-016).
 enum MenuBarStyle: String, CaseIterable {
-    case numbers, graph
+    case numbers, cpuOnly, graph, iconOnly
 }
 
 /// The menu bar item: the Mac's total CPU and memory, as percentages (S-006).
@@ -174,6 +174,8 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     }
 
     static let graphWidth: CGFloat = 32
+    /// The item's width; the self-test checks a style change applies at once.
+    var itemWidth: CGFloat { item?.length ?? 0 }
     /// Kept in both styles, so switching to the graph shows history at once.
     private var history = RingBuffer(capacity: 30)
     private var lastCPU: Double?
@@ -192,7 +194,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         let cpuText = Self.percent(lastCPU)
         let memoryText = lastMemory.map { Self.percent($0 * 100) } ?? "–"
         let text = "CPU \(cpuText), Memory \(memoryText)"
-        let key = style == .numbers ? text : "graph|" + graphKey() + "|" + memoryText
+        let key = switch style {
+        case .numbers: text
+        case .cpuOnly: "cpu|" + cpuText
+        case .graph: "graph|" + graphKey() + "|" + memoryText
+        case .iconOnly: "icon"
+        }
         guard let item, let button = item.button else { return }
         if text != shownText {
             shownText = text
@@ -200,8 +207,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
         guard key != shownKey else { return }
         shownKey = key
-        let image = style == .numbers ? label(cpu: cpuText, memory: memoryText)
-                                      : label(graph: history, memory: memoryText)
+        let image = switch style {
+        case .numbers: label(cpu: cpuText, memory: memoryText)
+        case .cpuOnly: label(cpu: cpuText, memory: nil)
+        case .graph: label(graph: history, memory: memoryText)
+        case .iconOnly: label(cpu: nil, memory: nil)
+        }
         // A fixed width per style: the menu bar never has to lay its items out again.
         let width = ceil(image.size.width) + 8
         if item.length != width { item.length = width }
@@ -228,14 +239,14 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private static var graphPixels: Int { Int(Metrics.shared.height - 2) * 2 }
 
     /// Snapshot mode: the label as it looks on a light or dark menu bar.
-    func snapshot(cpu: String, memory: String, dark: Bool, graph: [Double]? = nil) -> Data? {
-        let template: NSImage
-        if let graph {
-            var ring = RingBuffer(capacity: 30)
-            graph.forEach { ring.append($0) }
-            template = label(graph: ring, memory: memory)
-        } else {
-            template = label(cpu: cpu, memory: memory)
+    func snapshot(_ style: MenuBarStyle, dark: Bool) -> Data? {
+        var ring = RingBuffer(capacity: 30)
+        SeedData.cpuHistory.forEach { ring.append($0) }
+        let template = switch style {
+        case .numbers: label(cpu: "61%", memory: "44%")
+        case .cpuOnly: label(cpu: "61%", memory: nil)
+        case .graph: label(graph: ring, memory: "44%")
+        case .iconOnly: label(cpu: nil, memory: nil)
         }
         let pad: CGFloat = 8
         let size = NSSize(width: template.size.width + pad * 2, height: template.size.height + pad * 2)
@@ -282,15 +293,16 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
     }
 
-    /// Gauge, CPU, memory chip, memory: rendered once into a 2x bitmap and kept.
-    private func label(cpu: String, memory: String) -> NSImage {
-        let key = cpu + "|" + memory
+    /// Gauge, CPU, memory chip, memory (each part optional): rendered once
+    /// into a 2x bitmap and kept.
+    private func label(cpu: String?, memory: String?) -> NSImage {
+        let key = (cpu ?? "-") + "|" + (memory ?? "-")
         if let cached = labels[key] { return cached }
         if labels.count > 400 { labels.removeAll() }
         let m = Metrics.shared
-        let image = render(cpuWidth: m.numberWidth) { x in
-            self.drawNumber(cpu, rightEdge: x + m.numberWidth)
-        } memory: { memory }
+        let image = render(cpuWidth: cpu == nil ? 0 : m.numberWidth, memory: memory) { x in
+            if let cpu { self.drawNumber(cpu, rightEdge: x + m.numberWidth) }
+        }
         labels[key] = image
         return image
     }
@@ -299,16 +311,17 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// the graph rarely repeats.
     private func label(graph: RingBuffer, memory: String) -> NSImage {
         let m = Metrics.shared
-        return render(cpuWidth: Self.graphWidth) { x in
+        return render(cpuWidth: Self.graphWidth, memory: memory) { x in
             Self.drawGraph(graph, in: NSRect(x: x, y: 1, width: Self.graphWidth, height: m.height - 2))
-        } memory: { memory }
+        }
     }
 
-    private func render(cpuWidth: CGFloat, cpu drawCPU: (CGFloat) -> Void, memory: () -> String) -> NSImage {
+    /// `cpuWidth` 0 draws the gauge alone; `memory` nil leaves out the memory part.
+    private func render(cpuWidth: CGFloat, memory: String?, cpu drawCPU: (CGFloat) -> Void) -> NSImage {
         let m = Metrics.shared
-        let cpuPart = m.iconWidth + m.iconGap + cpuWidth
+        let cpuPart = m.iconWidth + (cpuWidth > 0 ? m.iconGap + cpuWidth : 0)
         let memoryPart = m.iconWidth + m.iconGap + m.numberWidth
-        let size = NSSize(width: cpuPart + m.partGap + memoryPart, height: m.height)
+        let size = NSSize(width: cpuPart + (memory == nil ? 0 : m.partGap + memoryPart), height: m.height)
         let scale: CGFloat = 2
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale),
                                          pixelsHigh: Int(size.height * scale), bitsPerSample: 8,
@@ -327,9 +340,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         }
         icon(m.gauge, at: 0)
         drawCPU(m.iconWidth + m.iconGap)
-        let memoryX = cpuPart + m.partGap
-        icon(m.chip, at: memoryX)
-        drawNumber(memory(), rightEdge: memoryX + memoryPart)
+        if let memory {
+            let memoryX = cpuPart + m.partGap
+            icon(m.chip, at: memoryX)
+            drawNumber(memory, rightEdge: memoryX + memoryPart)
+        }
         NSGraphicsContext.restoreGraphicsState()
         let image = NSImage(size: size)
         image.addRepresentation(rep)

@@ -77,13 +77,20 @@ struct GeneralSettings: View {
                 .foregroundStyle(.secondary)
         }
         Section {
-            Picker("Menu bar shows", selection: $menuBarStyle) {
-                Text("CPU and memory in percent").tag(MenuBarStyle.numbers)
-                Text("CPU graph and memory in percent").tag(MenuBarStyle.graph)
+            Picker("Shows", selection: $menuBarStyle) {
+                Text("CPU and memory").tag(MenuBarStyle.numbers)
+                Text("CPU only").tag(MenuBarStyle.cpuOnly)
+                Text("CPU graph and memory").tag(MenuBarStyle.graph)
+                Text("Icon only").tag(MenuBarStyle.iconOnly)
             }
             .onChange(of: menuBarStyle) { _, style in StatusItemController.shared.style = style }
+            Picker("Top apps in the panel", selection: $monitor.panelCount) {
+                ForEach(Monitor.panelCounts, id: \.self) { Text("\($0)").tag($0) }
+            }
+        } header: {
+            Text("Menu bar")
         } footer: {
-            Text("The Mac's total CPU and memory, updated every 5 seconds. The graph shows the last 2½ minutes of CPU.")
+            Text("The Mac's total CPU and memory, updated every 5 seconds. The graph shows the last 2½ minutes of CPU. Click the menu bar item to see the top apps.")
                 .foregroundStyle(.secondary)
         }
         Section {
@@ -92,5 +99,32 @@ struct GeneralSettings: View {
             Text("Processes that belong to no app: background services and the kernel. The totals always count them.")
                 .foregroundStyle(.secondary)
         }
+        LoginSection()
+    }
+}
+
+/// S-016: Open MacMon at login, showing the system's real state.
+private struct LoginSection: View {
+    @Bindable private var login = LoginItem.shared
+
+    var body: some View {
+        Section {
+            Toggle("Open MacMon at login", isOn: Binding { login.isOn } set: { login.set($0) })
+        } footer: {
+            VStack(alignment: .leading, spacing: Space.sm) {
+                if let problem = login.problem {
+                    Text(problem).foregroundStyle(.red)
+                } else if login.needsApproval {
+                    Text("Waiting for your approval in System Settings > General > Login Items.")
+                        .foregroundStyle(.secondary)
+                    Button("Open Login Items Settings") { login.openSystemSettings() }
+                        .controlSize(.small)
+                } else {
+                    Text("Opens MacMon each time you log in to your Mac.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .onAppear { login.refresh() }
     }
 }

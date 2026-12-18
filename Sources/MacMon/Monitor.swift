@@ -32,6 +32,13 @@ final class Monitor {
         didSet { UserDefaults.standard.set(panelSortKey.rawValue, forKey: "panelSortKey") }
     }
 
+    /// S-016: how many top apps the menu bar panel lists.
+    static let panelCounts = [3, 5, 10]
+    var panelCount: Int = Monitor.panelCounts.contains(UserDefaults.standard.integer(forKey: "panelCount"))
+        ? UserDefaults.standard.integer(forKey: "panelCount") : 5 {
+        didSet { UserDefaults.standard.set(panelCount, forKey: "panelCount") }
+    }
+
     /// S-012: whether the System row is in the list. Totals count it either way.
     var showSystem: Bool = UserDefaults.standard.object(forKey: "showSystem") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showSystem, forKey: "showSystem") }

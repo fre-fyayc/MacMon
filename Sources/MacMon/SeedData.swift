@@ -48,7 +48,8 @@ enum SeedData {
         let state = ListState.shared
         state.search = ""
         if let monitor {
-            show(in: monitor, loading: page == "window-loading")
+            show(in: monitor, loading: page == "window-loading",
+                 pressure: page == "window-pressure" ? .warning : .normal)
             // Not saved: seed runs never write settings (Monitor.frozen).
             monitor.showNetwork = page == "window-network"
         }
@@ -75,12 +76,12 @@ enum SeedData {
     private static weak var monitor: Monitor?
 
     /// `loading`: before the second reading (S-019), every CPU is "–".
-    static func show(in monitor: Monitor, loading: Bool = false) {
+    static func show(in monitor: Monitor, loading: Bool = false, pressure: MemoryPressure = .normal) {
         self.monitor = monitor
         let seed = loading ? samples.map { var p = $0; p.cpuPercent = nil; p.gpuPercent = nil; return p } : samples
         monitor.show(seed: AppGrouping.group(seed),
                      totals: SystemTotals(cpuPercent: loading ? nil : 61.2, memoryUsed: 14 * gb + 200 * mb,
-                                          memoryTotal: 32 * gb, pressure: .normal,
+                                          memoryTotal: 32 * gb, pressure: pressure,
                                           gpuPercent: loading ? nil : 23.0,
                                           networkIn: loading ? nil : 1_240_000, networkOut: loading ? nil : 86_000))
     }

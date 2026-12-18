@@ -128,11 +128,16 @@ private struct Total: View {
                 Text(value)
                     .font(.body.monospacedDigit().weight(LoadColor.weight(load)))
                     .foregroundStyle(load == .normal ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
-                if let note {
-                    Text(note).font(.callout.weight(.semibold)).foregroundStyle(LoadColor.of(load))
-                }
             }
+            .lineLimit(1)
             Meter(fraction: fraction, tint: LoadColor.of(load), height: 8)
+            // Under the bar, so every bar stays on one line across the header.
+            if let note {
+                Text(note)
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(LoadColor.of(load))
+                    .lineLimit(1)
+            }
         }
         .frame(width: width, alignment: .leading)
         .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)

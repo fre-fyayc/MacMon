@@ -41,3 +41,9 @@ Symptom: with another app in front, the panel stayed open on Escape and on a cli
 Cause: since macOS 14 `NSApp.activate()` is a request. The app in front kept the keyboard, so Escape went to it, and a transient popover in an app that never became active hears no outside click.
 Fix: `NSApp.activate(ignoringOtherApps: true)` when the panel opens, plus MacMon closes the panel itself on a click in another app (global mouse monitor), on Escape (local monitor), and when it loses focus.
 Rule: a menu bar panel never relies on activation alone to close; check it with another app in front.
+
+## 2026-12-18 Memory bar lower than the others under memory pressure
+Symptom: with memory pressure at Warning, the Memory bar in the window header sat lower than CPU and GPU.
+Cause: "Memory pressure: Warning" shared the title line; in the fixed 192 pt column (M5) it wrapped to three lines and pushed the bar down. Seed data always had Normal pressure, so no snapshot showed it.
+Fix: the note moved under the bar, one line; title lines never wrap. New snapshot page `window-pressure`.
+Rule: every state that adds text (warnings, notes) gets a seed snapshot page.

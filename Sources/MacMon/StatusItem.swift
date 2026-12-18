@@ -269,7 +269,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// "Icon only" (S-016, S-018): the app icon's three load bars as a
     /// template image, drawn by hand like the icon (no SF Symbol). Never changes.
     static let appGlyph: NSImage = {
-        let size = NSSize(width: 18, height: Metrics.shared.height)
+        let size = NSSize(width: 20, height: Metrics.shared.height)
         let image = NSImage(size: size, flipped: false) { _ in
             let bar: CGFloat = 3, gap: CGFloat = 2
             let top = (size.height + 3 * bar + 2 * gap) / 2

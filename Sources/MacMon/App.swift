@@ -21,6 +21,7 @@ struct MacMonApp: App {
         Window("Apps", id: "main") {
             ContentView()
                 .environment(monitor)
+                .environment(ListState.shared)
                 .themed()
                 .noInitialFocus()
                 .overlay { if GridOverlay.enabled { GridOverlay() } }

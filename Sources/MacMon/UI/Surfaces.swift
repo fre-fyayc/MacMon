@@ -5,6 +5,9 @@ import SwiftUI
 enum Surface {
     /// Every other list row. Barely there: it guides the eye across wide rows.
     static let stripe = Color.primary.opacity(0.035)
+    /// The selected row: a soft accent fill, so text, numbers, and load
+    /// colors on the row keep their meaning.
+    static var selection: Color { Palette.accent.opacity(0.18) }
 }
 
 /// Load colors: the accent while things are normal, orange under heavy load,

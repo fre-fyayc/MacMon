@@ -133,7 +133,13 @@ Depends: S-003
 Acceptance:
 - [snap] Child rows are indented, smaller, without icons, sorted by the same metric.
 - [self] An expanded group stays expanded across ticks and re-sorts.
-Status: todo
+UX:
+- Flow: click the chevron before the icon, or select the row and press → (← closes) -> its processes appear under it -> stays open across refreshes until closed
+- Surface: inline rows under the app (shows detail without leaving the list)
+- States: an app with one process has no chevron; a process with no readable CPU yet shows "–"; long process names truncate in the middle with a tooltip
+- Words: process row "Google Chrome Helper (Renderer)" + pid "1234" in tertiary; chevron tooltip "Show processes (→)" / "Hide processes (←)"
+- Access: ↑ ↓ move the selection, → ← open and close; VoiceOver reads "Safari, 3 processes, collapsed"
+Status: done
 
 ### S-009 Quit an app from its row
 As the user, I right-click an app row and choose "Quit", or select it and press Command-Delete, to ask the app to quit.
@@ -143,6 +149,12 @@ Acceptance:
 - [self] "Quit" calls `NSRunningApplication.terminate()`; the row disappears within two ticks once the app has quit.
 - [snap] The context menu shows Quit, Force Quit, Show in Finder.
 - [manual] "Quit" on the System group is not available.
+UX:
+- Flow: right-click an app row > Quit, or select it and press ⌘⌫ -> the app is asked to quit (it may ask to save) -> its row leaves within two refreshes
+- Surface: context menu + Edit-style command in the app's "App" menu (an action on the selection)
+- States: Quit is disabled for System and for apps macOS doesn't list as running apps; an app that refuses keeps its row, no error
+- Words: "Quit", "Force Quit…", "Show in Finder"; menu "App" with "Quit Safari" (⌘⌫), "Force Quit Safari…" (⌥⌘⌫), "Show in Finder" (⇧⌘R)
+- Access: works on the selected row from the keyboard
 Status: todo
 
 ### S-010 Force quit a process
@@ -152,6 +164,12 @@ Depends: S-008
 Acceptance:
 - [self] A confirmation alert names the process and pid; Force Quit sends SIGKILL, Cancel does nothing.
 - [self] A process MacMon may not kill shows "You don't have permission to quit this process." instead of failing silently.
+UX:
+- Flow: right-click an app or process row > Force Quit…, or ⌥⌘⌫ -> alert "Force Quit “Safari”?" -> Force Quit kills it at once; Cancel or Escape does nothing
+- Surface: confirmation alert (destroys unsaved work, cannot be undone)
+- States: no permission -> alert "You don't have permission to quit “launchd”." with OK
+- Words: title "Force Quit “Google Chrome Helper”?", message "Unsaved changes in this process will be lost. Process 1234.", buttons "Force Quit" (destructive) and "Cancel"
+- Access: the default button is Cancel (Return and Escape both cancel); Force Quit needs a click or Tab then Space, so it never happens by accident
 Status: todo
 
 ### S-011 Find an app by name
@@ -161,6 +179,12 @@ Depends: S-003
 Acceptance:
 - [snap] Typing "saf" leaves only Safari; a group with a matching process stays visible and expands.
 - [self] Command-F focuses the search field; Escape clears it.
+UX:
+- Flow: ⌘F or click the search field in the toolbar -> type -> the list shows only matching apps, plus apps with a matching process (opened) -> Escape clears
+- Surface: toolbar search field (trailing), filters live as you type
+- States: no match -> "No Results for “xyz”" (ContentUnavailableView.search); totals header still shows the whole Mac
+- Words: placeholder "Search apps and processes"
+- Access: ⌘F focuses the field; ↓ from the field moves into the list
 Status: todo
 
 ### S-012 Hide or show system processes
@@ -170,6 +194,12 @@ Depends: S-002
 Acceptance:
 - [snap] With the option off, the System group is gone; system totals in the header still count everything.
 - [unit] The choice is saved.
+UX:
+- Flow: View > Show System Processes, or Settings > General > "Show system processes" -> the System row appears or leaves at once
+- Surface: menu toggle + Settings toggle (one value, two homes; the menu is where people look while using the window)
+- States: hidden System still counts in the totals header
+- Words: "Show System Processes" (menu, title case), "Show system processes" (Settings, sentence case), footer "Processes that belong to no app: background services and the kernel."
+- Access: a normal toggle, VoiceOver reads its state
 Status: todo
 
 ---

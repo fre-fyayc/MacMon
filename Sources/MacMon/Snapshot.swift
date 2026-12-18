@@ -10,7 +10,7 @@ import SwiftUI
 /// APP_SNAPSHOT_PAGES=window limits the pages. Add "settings" to include Settings.
 /// Add APP_ACCENT=<id> to see the pages in another accent.
 enum Snapshot {
-    static let pages = ["window"]
+    static let pages = ["window", "window-expanded"]
 
     static func runIfRequested(monitor: Monitor, openSettings: OpenSettingsAction) {
         let env = ProcessInfo.processInfo.environment
@@ -35,6 +35,7 @@ enum Snapshot {
             for mode in ["light", "dark"] {
                 NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                 for page in pages where only?.contains(page) ?? true {
+                    SeedData.prepare(page: page)
                     try? await Task.sleep(for: .seconds(0.8))
                     capture(to: "\(dir)/\(page)-\(mode).png")
                 }

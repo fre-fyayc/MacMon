@@ -21,6 +21,7 @@ enum SelfTest {
         Task {
             // S-003: the window is open, so every tick samples every process.
             monitor.windowVisible = true
+            monitor.sortKey = .cpu
             try? await Task.sleep(for: .seconds(1))
             monitor.tick()
             let apps = monitor.apps
@@ -28,6 +29,16 @@ enum SelfTest {
             check("MacMon finds itself as an app", apps.contains { $0.name == "MacMon" })
             check("CPU sort is highest first",
                   zip(apps, apps.dropFirst()).allSatisfy { ($0.cpuPercent ?? -1) >= ($1.cpuPercent ?? -1) })
+
+            // S-008: an open app lists its processes under it.
+            if let many = apps.first(where: { $0.processes.count > 1 }) {
+                let state = ListState()
+                let closed = ListRow.build(apps: apps, memoryTotal: monitor.totals.memoryTotal, state: state, showSystem: true)
+                state.expanded = [many.id]
+                let open = ListRow.build(apps: apps, memoryTotal: monitor.totals.memoryTotal, state: state, showSystem: true)
+                check("opening an app shows its processes", open.count == closed.count + many.processes.count,
+                      "\(closed.count) -> \(open.count)")
+            }
 
             // S-004
             monitor.sortKey = .memory

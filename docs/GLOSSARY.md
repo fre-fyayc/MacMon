@@ -17,3 +17,7 @@ One name per idea, used in buttons, menus, headers, tooltips and VoiceOver.
 | Close | Close the window; MacMon keeps running in the menu bar | Hide, Minimize |
 | Quit (an app) | Ask an app to quit normally | Terminate, End |
 | Force Quit | Kill a process immediately; unsaved work is lost | Kill, End Process |
+| Show processes | Open an app row to list its processes under it | expand, drill down |
+| Show in Finder | Reveal the app or the process's program file in Finder | Reveal, Locate |
+| Search | Filter the list by app or process name | filter, find |
+| Show System Processes | Whether the System row is in the list | include daemons |

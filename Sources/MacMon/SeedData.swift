@@ -38,6 +38,21 @@ enum SeedData {
         ]
     }
 
+    /// Puts the list into the state a snapshot page shows.
+    static func prepare(page: String) {
+        let state = ListState.shared
+        state.search = ""
+        switch page {
+        case "window-expanded":
+            // Safari open (web content under it), one of its processes selected.
+            state.expanded = ["/Applications/Safari.app"]
+            state.selection = RowID.process(502)
+        default:
+            state.expanded = []
+            state.selection = RowID.app("/Applications/Xcode.app")
+        }
+    }
+
     static func show(in monitor: Monitor) {
         monitor.show(seed: AppGrouping.group(samples),
                      totals: SystemTotals(cpuPercent: 61.2, memoryUsed: 14 * gb + 200 * mb,

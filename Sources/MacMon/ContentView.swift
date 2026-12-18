@@ -58,6 +58,9 @@ struct TotalsHeader: View {
     /// S-021: a fourth total, network in and out.
     var showNetwork = false
 
+    /// The panel's totals are their own grid area, apart from the window's.
+    private var area: String { stacked ? "panel-totals" : "totals" }
+
     /// Each total's width in the window; the panel stretches them. Narrower
     /// with four, so the window stays under 800 pt.
     private var totalWidth: CGFloat? { stacked ? nil : showNetwork ? 160 : 192 }
@@ -73,7 +76,7 @@ struct TotalsHeader: View {
                   load: LoadLevel.totalCPU(totals.cpuPercent),
                   accessibility: "Total CPU \(Format.cpu(totals.cpuPercent))",
                   width: totalWidth)
-                .gridProbe("cpu", area: "totals", edge: nil)
+                .gridProbe("cpu", area: area, edge: nil)
             Total(title: "Memory",
                   value: "\(Format.gigabytes(totals.memoryUsed)) of \(Format.gigabytes(totals.memoryTotal, digits: 0)) GB",
                   fraction: totals.memoryTotal == 0 ? 0 : Double(totals.memoryUsed) / Double(totals.memoryTotal),
@@ -82,23 +85,23 @@ struct TotalsHeader: View {
                   accessibility: "Memory \(Format.gigabytes(totals.memoryUsed)) of \(Format.gigabytes(totals.memoryTotal, digits: 0)) gigabytes used, pressure \(pressureName.lowercased())",
                   width: totalWidth)
                 .help("Memory pressure: \(pressureName)")
-                .gridProbe("memory", area: "totals", edge: nil)
+                .gridProbe("memory", area: area, edge: nil)
             Total(title: "GPU",
                   value: Format.cpu(totals.gpuPercent),
                   fraction: (totals.gpuPercent ?? 0) / 100,
                   load: LoadLevel.totalCPU(totals.gpuPercent),
                   accessibility: "Total GPU \(Format.cpu(totals.gpuPercent))",
                   width: totalWidth)
-                .gridProbe("gpu", area: "totals", edge: nil)
+                .gridProbe("gpu", area: area, edge: nil)
             if showNetwork {
                 NetworkTotal(inRate: totals.networkIn, outRate: totals.networkOut, stacked: stacked, width: totalWidth)
-                    .gridProbe("network", area: "totals", edge: nil)
+                    .gridProbe("network", area: area, edge: nil)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, stacked ? Space.lg : Space.margin)
         .padding(.vertical, Space.lg)
-        .gridArea("totals", inset: stacked ? Space.lg : Space.margin)
+        .gridArea(area, inset: stacked ? Space.lg : Space.margin)
     }
 
     private var pressureName: String {

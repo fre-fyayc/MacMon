@@ -53,6 +53,8 @@ enum Snapshot {
             }
             // S-013: the menu bar panel, opened from the real menu bar item.
             if only == nil || only?.contains("panel") == true {
+                // The plain sample data, not whatever the last window page set up.
+                SeedData.prepare(page: "window")
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
                     StatusItemController.shared.panelAppearance = NSApp.appearance

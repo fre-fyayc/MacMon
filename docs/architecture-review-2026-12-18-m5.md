@@ -25,3 +25,9 @@ Unchanged from M3/M4; StatusItem.swift is 433 lines.
 Unchanged from M2.
 
 **Top recommendation:** One metric list, if disk per app comes back; otherwise the menu bar label split.
+
+## Done (2026-12-18, at the user's request)
+- Menu bar label drawing → `MenuBarLabel.swift` (e405623). StatusItem.swift 433 → 231 lines.
+- List rules → `ListRules` in MacMonKit with unit tests (e5d6c4a).
+- One metric list → `SortKey` values, bars, and loads in MacMonKit, `MetricCell` and `Metrics.swift` in the app (3ce70fd).
+Proof for each: snapshots compared with a baseline (bytes, or < 0.5 % pixels for blinking cursors), self-test 26 checks, tools/measure.sh unchanged.

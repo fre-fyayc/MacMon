@@ -278,6 +278,7 @@ private struct AppRow: View, Equatable {
         .rowBackground(selected: row.selected, striped: row.striped)
         .contentShape(Rectangle())
         .onTapGesture { ListState.shared.selection = RowID.app(row.id) }
+        .contextMenu { AppActionsMenu(app: row.app) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText)"
             + (row.processCount > 1 ? ", \(row.processCount) processes, \(row.expanded ? "open" : "closed")" : ""))
@@ -312,6 +313,7 @@ private struct ProcessRow: View, Equatable {
         .rowBackground(selected: row.selected, striped: false)
         .contentShape(Rectangle())
         .onTapGesture { ListState.shared.selection = RowID.process(row.process.pid) }
+        .contextMenu { ProcessActionsMenu(process: row.process) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.process.name), process \(row.process.pid), CPU \(row.cpuText), Memory \(row.memoryText)")
         .accessibilityAddTraits(row.selected ? .isSelected : [])

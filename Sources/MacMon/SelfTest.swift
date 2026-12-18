@@ -40,6 +40,14 @@ enum SelfTest {
                       "\(closed.count) -> \(open.count)")
             }
 
+            // S-009: Finder is a running app MacMon can ask to quit; System is not.
+            if let finder = apps.first(where: { $0.bundlePath?.hasSuffix("/Finder.app") == true }) {
+                check("Quit finds the running app", AppActions.runningApp(finder) != nil)
+            }
+            if let system = apps.first(where: \.isSystem) {
+                check("System can't be quit", AppActions.runningApp(system) == nil)
+            }
+
             // S-004
             monitor.sortKey = .memory
             let byMemory = monitor.apps

@@ -155,7 +155,7 @@ UX:
 - States: Quit is disabled for System and for apps macOS doesn't list as running apps; an app that refuses keeps its row, no error
 - Words: "Quit", "Force Quit…", "Show in Finder"; menu "App" with "Quit Safari" (⌘⌫), "Force Quit Safari…" (⌥⌘⌫), "Show in Finder" (⇧⌘R)
 - Access: works on the selected row from the keyboard
-Status: todo
+Status: done (context menu not in snapshots: check by hand)
 
 ### S-010 Force quit a process
 As the user, I right-click a process row and choose "Force Quit…", confirm, and it is killed.

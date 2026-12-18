@@ -37,6 +37,7 @@ struct MacMonApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            AppsCommands(monitor: monitor, state: ListState.shared)
             CommandGroup(after: .toolbar) {
                 Picker("Sort by", selection: Binding { monitor.sortKey } set: { monitor.sortKey = $0 }) {
                     Text("CPU").tag(SortKey.cpu).keyboardShortcut("1")

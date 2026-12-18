@@ -213,7 +213,13 @@ Depends: S-006, S-003
 Acceptance:
 - [snap] The panel shows the two total bars, then 5 rows (icon, name, CPU %, memory) and an "Open MacMon" button, in light and dark.
 - [self] The panel updates live while open and stops per-process sampling when closed (see S-007).
-Status: todo
+UX:
+- Flow: click the menu bar item -> panel opens under it -> Escape or a click outside closes it. Right-click (or Control-click) shows the menu: Open MacMon, Settings…, Quit MacMon.
+- Surface: popover (a few related things tied to one control, the menu bar item).
+- Layout: CPU and Memory totals with bars (same words as the window), a divider, "Top Apps" with 5 rows (icon, name, CPU %, memory), a divider, "Open MacMon" (⌘O) and a More menu (Settings… ⌘,, Quit MacMon ⌘Q).
+- States: before the first reading the numbers show "–"; fewer than 5 apps show fewer rows; System follows "Show system processes".
+- Words: "Top Apps", "Open MacMon", tooltip "More". VoiceOver reads each row as "Xcode, CPU 30,7 %, Memory 3,8 GB".
+Status: done
 
 ### S-014 Switch the top list between CPU and memory in the popover
 As the user, I flip the popover's list between "CPU" and "Memory" with a small segmented control.
@@ -221,6 +227,9 @@ Screens: popover
 Depends: S-013
 Acceptance:
 - [snap] The control sits above the list; the choice is remembered.
+UX:
+- Flow: click CPU or Memory in the control next to "Top Apps" -> the rows re-sort at once. Remembered across launches, separate from the window's Sort by.
+- Words: "CPU", "Memory"; VoiceOver "Sort top apps by".
 Status: todo
 
 ### S-015 Show a sparkline in the menu bar instead of a number

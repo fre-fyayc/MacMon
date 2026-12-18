@@ -55,9 +55,12 @@ private struct ForceQuitAlert: ViewModifier {
 
 struct TotalsHeader: View {
     let totals: SystemTotals
+    /// The menu bar panel stacks the two totals, and pads itself.
+    var stacked = false
 
     var body: some View {
-        HStack(spacing: Space.section) {
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: Space.md)) : AnyLayout(HStackLayout(spacing: Space.section))
+        layout {
             Total(title: "CPU",
                   value: Format.cpu(totals.cpuPercent),
                   fraction: (totals.cpuPercent ?? 0) / 100,
@@ -73,8 +76,8 @@ struct TotalsHeader: View {
                 .help("Memory pressure: \(pressureName)")
                 .gridProbe("memory", area: "totals", edge: nil)
         }
-        .padding(.horizontal, Space.margin)
-        .padding(.vertical, Space.lg)
+        .padding(.horizontal, stacked ? 0 : Space.margin)
+        .padding(.vertical, stacked ? 0 : Space.lg)
         .gridArea("totals")
     }
 

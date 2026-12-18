@@ -74,6 +74,7 @@ private struct StartOnce: ViewModifier {
             Self.started = true
             let openWindow = openWindow, openSettings = openSettings
             StatusItemController.shared.install(
+                monitor: monitor,
                 openMain: { AppDelegate.showMainWindow(openWindow) },
                 openSettings: { openSettings() })
             if SeedData.requested {

@@ -9,29 +9,91 @@ import SwiftUI
 /// only when a rounded percentage does, at most every 5 s (Monitor), and
 /// each label is one cached bitmap, the cheapest thing to redraw.
 @MainActor
-final class StatusItemController: NSObject {
+final class StatusItemController: NSObject, NSPopoverDelegate {
     static let shared = StatusItemController()
 
     private var item: NSStatusItem?
+    private var menu = NSMenu()
+    private weak var monitor: Monitor?
+    /// The menu bar panel (S-013). Its SwiftUI view exists only while it is
+    /// open, so nothing in it observes the data while it is closed.
+    private let popover = NSPopover()
     /// What the item says, for VoiceOver and the self-test.
     private(set) var shownText = ""
     private var openMain: (() -> Void)?
     private var openSettings: (() -> Void)?
     private var labels: [String: NSImage] = [:]
 
-    func install(openMain: @escaping () -> Void, openSettings: @escaping () -> Void) {
+    func install(monitor: Monitor, openMain: @escaping () -> Void, openSettings: @escaping () -> Void) {
+        self.monitor = monitor
         self.openMain = openMain
         self.openSettings = openSettings
         guard item == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.imagePosition = .imageOnly
-        let menu = NSMenu()
+        item.button?.target = self
+        item.button?.action = #selector(clicked)
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         menu.addItem(withTitle: "Open MacMon", action: #selector(openMainWindow), keyEquivalent: "o").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit MacMon", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        item.menu = menu
+        popover.behavior = .transient
+        popover.animates = false
+        popover.delegate = self
         self.item = item
+    }
+
+    // MARK: Panel and menu
+
+    var panelShown: Bool { popover.isShown }
+
+    /// A click opens or closes the panel; a right-click or Control-click shows the menu.
+    @objc private func clicked() {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
+            popover.performClose(nil)
+            guard let item else { return }
+            item.menu = menu
+            item.button?.performClick(nil)
+            item.menu = nil
+        } else {
+            togglePanel()
+        }
+    }
+
+    func togglePanel() {
+        if popover.isShown { popover.performClose(nil) } else { showPanel() }
+    }
+
+    func showPanel() {
+        guard let button = item?.button, let monitor, !popover.isShown else { return }
+        let panel = MenuBarPanel(
+            openMain: { [weak self] in self?.popover.performClose(nil); self?.openMainWindow() },
+            openSettings: { [weak self] in self?.popover.performClose(nil); self?.showSettings() })
+            .environment(monitor)
+            .themed()
+        let host = NSHostingController(rootView: panel)
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        monitor.panelOpen = true
+        // Keys (Escape, ⌘O) go to the panel even while MacMon has no Dock icon.
+        NSApp.activate()
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    /// Snapshot mode: light or dark. Otherwise the panel follows the menu bar.
+    var panelAppearance: NSAppearance? {
+        get { popover.appearance }
+        set { popover.appearance = newValue }
+    }
+
+    /// The panel's window, for snapshot mode.
+    var panelWindow: NSWindow? { popover.contentViewController?.view.window }
+
+    func popoverDidClose(_ notification: Notification) {
+        monitor?.panelOpen = false
+        popover.contentViewController = nil
     }
 
     /// Changes the image only when a rounded value changes.

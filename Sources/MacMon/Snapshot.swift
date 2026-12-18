@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Screenshot mode for agents.
 ///   APP_SEED=1 APP_SNAPSHOT=/tmp/shots ~/Applications/MacMon.app/Contents/MacOS/MacMon
-/// writes window-light.png and window-dark.png, menubar-light.png and menubar-dark.png, and
+/// writes window-light.png and window-dark.png, menubar-light.png and menubar-dark.png,
+/// panel-light.png and panel-dark.png (the menu bar panel), and
 /// settings-<tab>-light.png and settings-<tab>-dark.png for every Settings tab, then quits.
 /// Each PNG gets a <page>-<mode>-layout.json with the grid probes (tools/check-layout.swift).
 /// APP_SNAPSHOT_PAGES=window limits the pages. Add "settings" to include Settings.
@@ -46,6 +47,18 @@ enum Snapshot {
                     try? StatusItemController.shared.snapshot(cpu: "61%", memory: "44%", dark: dark)?
                         .write(to: URL(fileURLWithPath: path))
                     print("SNAPSHOT \(path)")
+                }
+            }
+            // S-013: the menu bar panel, opened from the real menu bar item.
+            if only == nil || only?.contains("panel") == true {
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    StatusItemController.shared.panelAppearance = NSApp.appearance
+                    StatusItemController.shared.showPanel()
+                    try? await Task.sleep(for: .seconds(0.8))
+                    capture(to: "\(dir)/panel-\(mode).png", window: StatusItemController.shared.panelWindow)
+                    StatusItemController.shared.togglePanel()
+                    try? await Task.sleep(for: .seconds(0.3))
                 }
             }
             if only == nil || only?.contains("settings") == true {

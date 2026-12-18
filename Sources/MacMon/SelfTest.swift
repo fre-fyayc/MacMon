@@ -95,6 +95,19 @@ enum SelfTest {
             monitor.tick(); monitor.menuBarTick(); monitor.menuBarTick()
             check("hidden ticks skip per-process sampling", monitor.processTicks == before)
 
+            // S-013: the open panel samples every process; closed, it stops.
+            let panelStart = monitor.processTicks
+            StatusItemController.shared.showPanel()
+            try? await Task.sleep(for: .seconds(monitor.interval + 1))
+            check("the open panel updates live", StatusItemController.shared.panelShown && monitor.processTicks > panelStart,
+                  "\(panelStart) -> \(monitor.processTicks)")
+            StatusItemController.shared.togglePanel()
+            try? await Task.sleep(for: .seconds(0.5))
+            let panelEnd = monitor.processTicks
+            try? await Task.sleep(for: .seconds(monitor.interval + 0.5))
+            check("the closed panel stops per-process sampling", !monitor.panelOpen && monitor.processTicks == panelEnd,
+                  "\(panelEnd) -> \(monitor.processTicks)")
+
             // S-006: the menu bar shows CPU and memory.
             let label = StatusItemController.shared.shownText
             check("menu bar shows CPU and memory", label.contains("CPU") && label.contains("Memory"), label)

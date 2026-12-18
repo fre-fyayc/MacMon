@@ -36,21 +36,33 @@ final class Monitor {
         didSet {
             guard interval != oldValue else { return }
             UserDefaults.standard.set(interval, forKey: "interval")
-            if windowTimer != nil { startWindowTimer() }
+            if detailTimer != nil { startDetailTimer() }
         }
     }
 
     /// Is the main window on screen (not closed, minimized, or covered)?
     var windowVisible = false {
-        didSet {
-            guard windowVisible != oldValue, !frozen else { return }
-            if windowVisible {
-                resumeDetail()
-                startWindowTimer()
-            } else {
-                windowTimer?.invalidate()
-                windowTimer = nil
-            }
+        didSet { if windowVisible != oldValue { detailChanged() } }
+    }
+
+    /// Is the menu bar panel open (S-013)? It shows the top apps, so it
+    /// needs per-process samples too.
+    var panelOpen = false {
+        didSet { if panelOpen != oldValue { detailChanged() } }
+    }
+
+    /// Per-process sampling runs only while someone can see it.
+    var detailWanted: Bool { windowVisible || panelOpen }
+
+    private func detailChanged() {
+        guard !frozen else { return }
+        if detailWanted {
+            guard detailTimer == nil else { return }
+            resumeDetail()
+            startDetailTimer()
+        } else {
+            detailTimer?.invalidate()
+            detailTimer = nil
         }
     }
 
@@ -59,7 +71,7 @@ final class Monitor {
     @ObservationIgnored private let system = SystemSampler()
     /// For the menu bar: CPU averaged over the last 5 s.
     @ObservationIgnored private let menuBarSystem = SystemSampler()
-    @ObservationIgnored private var windowTimer: Timer?
+    @ObservationIgnored private var detailTimer: Timer?
     @ObservationIgnored private var menuBarTimer: Timer?
     /// Snapshot and seed runs show fixed data and never sample.
     @ObservationIgnored private var frozen = false
@@ -82,23 +94,23 @@ final class Monitor {
             menuBarTick()
         }
         menuBarTimer = makeTimer(Self.menuBarInterval) { [weak self] in self?.menuBarTick() }
-        if windowVisible { startWindowTimer() }
+        if detailWanted { startDetailTimer() }
     }
 
     /// Fixed data for snapshots: no timers, no sampling.
     func show(seed apps: [AppGroup], totals: SystemTotals) {
         frozen = true
-        windowTimer?.invalidate()
+        detailTimer?.invalidate()
         menuBarTimer?.invalidate()
         self.apps = AppGrouping.sorted(apps, by: sortKey)
         self.totals = totals
         StatusItemController.shared.show(cpu: totals.cpuPercent, memory: totals.memoryFraction)
     }
 
-    private func startWindowTimer() {
+    private func startDetailTimer() {
         guard !frozen else { return }
-        windowTimer?.invalidate()
-        windowTimer = makeTimer(interval) { [weak self] in self?.tick() }
+        detailTimer?.invalidate()
+        detailTimer = makeTimer(interval) { [weak self] in self?.tick() }
     }
 
     private func makeTimer(_ seconds: Double, _ action: @escaping @MainActor () -> Void) -> Timer {
@@ -111,9 +123,9 @@ final class Monitor {
         return t
     }
 
-    /// One window tick: every process, grouped by app.
+    /// One detail tick: every process, grouped by app.
     func tick() {
-        guard !frozen, windowVisible else { return }
+        guard !frozen, detailWanted else { return }
         sampleEverything()
     }
 
@@ -134,7 +146,7 @@ final class Monitor {
         _ = system.cpuPercent()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
-            if windowVisible { sampleEverything() }
+            if detailWanted { sampleEverything() }
         }
     }
 

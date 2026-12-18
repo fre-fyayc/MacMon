@@ -1,0 +1,136 @@
+import MacMonKit
+import SwiftUI
+
+/// The menu bar panel (S-013): the Mac's totals and the top 5 apps, so a
+/// glance doesn't need the window. Per-process sampling runs only while it
+/// is open (`Monitor.panelOpen`).
+struct MenuBarPanel: View {
+    static let width: CGFloat = 320
+    static let count = 5
+
+    @Environment(Monitor.self) private var monitor
+    var openMain: () -> Void = {}
+    var openSettings: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            TotalsHeader(totals: monitor.totals, stacked: true)
+                .padding(Space.lg)
+            Divider()
+            VStack(alignment: .leading, spacing: Space.xs) {
+                Text("Top Apps")
+                    .font(.headline)
+                    .padding(.horizontal, Space.lg)
+                    .frame(height: TopAppLine.height)
+                TopAppsList(rows: rows)
+            }
+            .padding(.vertical, Space.md)
+            Divider()
+            HStack {
+                Button("Open MacMon", action: openMain)
+                    .keyboardShortcut("o")
+                Spacer()
+                Menu {
+                    Button("Settings…", action: openSettings).keyboardShortcut(",")
+                    Divider()
+                    Button("Quit MacMon") { NSApp.terminate(nil) }.keyboardShortcut("q")
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Settings and Quit")
+                .accessibilityLabel("More")
+            }
+            .padding(Space.lg)
+        }
+        .frame(width: Self.width)
+        .gridArea("panel")
+    }
+
+    private var rows: [TopAppRow] {
+        let total = monitor.totals.memoryTotal
+        return AppGrouping.sorted(monitor.apps.filter { monitor.showSystem || !$0.isSystem }, by: .cpu)
+            .prefix(Self.count)
+            .map { app in
+                TopAppRow(id: app.id, app: app, name: AppInfo.name(for: app),
+                          cpuText: Format.cpu(app.cpuPercent),
+                          cpuLoad: app.isSystem ? .normal : LoadLevel.cpu(app.cpuPercent),
+                          memoryText: Format.memory(app.memory),
+                          memoryLoad: app.isSystem ? .normal : LoadLevel.memory(app.memory, of: total))
+            }
+    }
+}
+
+struct TopAppRow: Identifiable, Equatable {
+    let id: String
+    let app: AppGroup
+    let name: String
+    let cpuText: String
+    let cpuLoad: LoadLevel
+    let memoryText: String
+    let memoryLoad: LoadLevel
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.id == b.id && a.name == b.name && a.cpuText == b.cpuText && a.cpuLoad == b.cpuLoad
+            && a.memoryText == b.memoryText && a.memoryLoad == b.memoryLoad
+    }
+}
+
+private struct TopAppsList: View {
+    let rows: [TopAppRow]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                TopAppLine(row: row).equatable()
+            }
+            // Before the first reading: the same height, so the panel doesn't jump.
+            ForEach(rows.count..<MenuBarPanel.count, id: \.self) { _ in
+                Color.clear.frame(height: TopAppLine.height)
+            }
+        }
+        .overlay {
+            if rows.isEmpty { ProgressView().controlSize(.small) }
+        }
+        .transaction { $0.animation = nil }
+    }
+}
+
+struct TopAppLine: View, Equatable {
+    static let height: CGFloat = 24
+    let row: TopAppRow
+
+    var body: some View {
+        HStack(spacing: Space.sm) {
+            Group {
+                if let icon = AppInfo.icon(for: row.app) {
+                    Image(nsImage: icon).resizable()
+                } else {
+                    Image(systemName: "gearshape.2").foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 16, height: 16)
+            Text(row.name)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            number(row.cpuText, load: row.cpuLoad)
+            number(row.memoryText, load: row.memoryLoad)
+        }
+        .padding(.horizontal, Space.lg)
+        .frame(height: Self.height)
+        .help(row.name)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(row.name), CPU \(row.cpuText), Memory \(row.memoryText)")
+    }
+
+    private func number(_ text: String, load: LoadLevel) -> some View {
+        Text(text)
+            .monospacedDigit()
+            .fontWeight(LoadColor.weight(load))
+            .foregroundStyle(load == .normal ? AnyShapeStyle(.secondary) : AnyShapeStyle(LoadColor.of(load)))
+            .frame(width: 64, alignment: .trailing)
+    }
+}

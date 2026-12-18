@@ -21,3 +21,5 @@ One name per idea, used in buttons, menus, headers, tooltips and VoiceOver.
 | Show in Finder | Reveal the app or the process's program file in Finder | Reveal, Locate |
 | Search | Filter the list by app or process name | filter, find |
 | Show System Processes | Whether the System row is in the list | include daemons |
+| Top Apps | The 5 apps using the most CPU or memory, in the menu bar panel | top 5, leaders |
+| Menu bar panel | What opens when you click MacMon's menu bar item | popover, dropdown, widget |

@@ -55,7 +55,7 @@ private struct ForceQuitAlert: ViewModifier {
 
 struct TotalsHeader: View {
     let totals: SystemTotals
-    /// The menu bar panel stacks the two totals, and pads itself.
+    /// The menu bar panel stacks the two totals, with its narrower 16 pt inset.
     var stacked = false
 
     var body: some View {
@@ -76,9 +76,9 @@ struct TotalsHeader: View {
                 .help("Memory pressure: \(pressureName)")
                 .gridProbe("memory", area: "totals", edge: nil)
         }
-        .padding(.horizontal, stacked ? 0 : Space.margin)
-        .padding(.vertical, stacked ? 0 : Space.lg)
-        .gridArea("totals")
+        .padding(.horizontal, stacked ? Space.lg : Space.margin)
+        .padding(.vertical, Space.lg)
+        .gridArea("totals", inset: stacked ? Space.lg : Space.margin)
     }
 
     private var pressureName: String {

@@ -279,13 +279,29 @@ Status: done
 
 ---
 
-## M5 Disk and network (later milestone, after CPU and memory are solid)
+## M5 GPU and network (changed 2026-12-18: GPU instead of disk)
 
-### S-020 See disk read and write per app
-Depends: S-002
+### S-020 See the Mac's total GPU use
+As the user, I see how busy the GPU is next to CPU and memory.
+Depends: S-005
 Acceptance:
-- [unit] Bytes/s come from `ri_diskio_bytesread` / `ri_diskio_byteswritten` deltas.
-- [snap] Optional Disk column, hidden by default, can be turned on in the column header menu.
+- [unit] GPU use 0–100 % from the accelerator's "Device Utilization %" (IOAccelerator PerformanceStatistics), no admin rights.
+- [snap] The header shows GPU with a bar, after CPU and Memory, in the window and the menu bar panel.
+UX:
+- Words: "GPU", value "13,0 %", "–" when the Mac doesn't report it. VoiceOver "Total GPU 13,0 %".
+- Load colors like the Mac's total CPU: 70 % high, 90 % critical.
+Status: todo
+
+### S-022 See GPU per app and sort by it
+As the user, I see which app uses the GPU, and sort by it.
+Depends: S-020, S-003
+Acceptance:
+- [unit] Per-process GPU % from deltas of each GPU client's `accumulatedGPUTime` (ns), summed per pid, then per app.
+- [snap] A GPU column after Memory, in app and process rows; View > Sort by > GPU (⌘3); the panel switch gets GPU, and its rows show CPU, memory, and GPU.
+- [self] After two readings, apps that drew something (WindowServer under System) have a GPU value.
+UX:
+- Words: column "GPU", sort item "GPU", panel switch "GPU". App load colors like CPU: 25 % / 50 %.
+- Cost: the GPU clients are read only while the window or the panel is open (~1.5 ms per read).
 Status: todo
 
 ### S-021 See network in and out
@@ -299,7 +315,8 @@ Status: todo
 
 ## Later
 - History graphs over hours or days, export
-- GPU, temperature, fan, battery
+- Disk read and write per app (was M5; replaced by GPU on 2026-12-18)
+- Temperature, fan, battery
 - Alerts when an app crosses a limit
 - CLI / MCP for agents
 

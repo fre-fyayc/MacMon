@@ -2,7 +2,7 @@
 
 A simple, good-looking resource monitor for one Mac user. It groups processes by
 the app they belong to, so you can see at a glance which app is using your CPU,
-memory (disk and network come later). MacMon itself stays close to zero CPU use.
+memory (GPU and network come later). MacMon itself stays close to zero CPU use.
 
 Bundle id: `com.fre.macmon`
 
@@ -12,7 +12,7 @@ XPC services) and makes it hard to tell which *app* is the real cost.
 
 ## Main jobs
 1. **See which apps cost the most right now**: a list of app groups (icon, name,
-   CPU %, memory), sorted by CPU or memory. CPU and memory come first; disk and
+   CPU %, memory), sorted by CPU or memory. CPU and memory come first; GPU and
    network are a later milestone.
 2. **Look inside an app**: expand a group to see its processes (helpers, renderers)
    and quit the app or force quit a single process.
@@ -57,7 +57,7 @@ real app icons, small inline bars for CPU and memory, Liquid Glass popover.
 when something is under heavy load.
 
 ## Not in version one
-- Disk and network per app (next milestone, after CPU and memory are solid)
+- GPU per app and network (next milestone, after CPU and memory are solid); disk later
 - History graphs over hours or days, and exporting data
 - GPU, temperature, fan and battery sensors
 - Alerts or notifications when an app goes over a limit

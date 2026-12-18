@@ -25,3 +25,4 @@ One name per idea, used in buttons, menus, headers, tooltips and VoiceOver.
 | Menu bar panel | What opens when you click MacMon's menu bar item | popover, dropdown, widget |
 | CPU graph | The menu bar's small graph of the last 2½ minutes of CPU | sparkline, chart |
 | Open at Login | Start MacMon when you log in (Settings > General) | autostart, launch at login |
+| GPU | Share of the graphics processor's time, for the Mac or one app | graphics, GPU load |

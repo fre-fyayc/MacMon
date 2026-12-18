@@ -13,15 +13,27 @@ struct MenuBarPanel: View {
     var openSettings: () -> Void = {}
 
     var body: some View {
+        @Bindable var monitor = monitor
         VStack(alignment: .leading, spacing: 0) {
             TotalsHeader(totals: monitor.totals, stacked: true)
                 .padding(Space.lg)
             Divider()
             VStack(alignment: .leading, spacing: Space.xs) {
-                Text("Top Apps")
-                    .font(.headline)
-                    .padding(.horizontal, Space.lg)
-                    .frame(height: TopAppLine.height)
+                HStack {
+                    Text("Top Apps").font(.headline)
+                    Spacer()
+                    // S-014: the switch sits above the list it sorts.
+                    Picker("Sort top apps by", selection: $monitor.panelSortKey) {
+                        Text("CPU").tag(SortKey.cpu)
+                        Text("Memory").tag(SortKey.memory)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .fixedSize()
+                }
+                .padding(.horizontal, Space.lg)
+                .frame(height: TopAppLine.height)
                 TopAppsList(rows: rows)
             }
             .padding(.vertical, Space.md)
@@ -51,7 +63,7 @@ struct MenuBarPanel: View {
 
     private var rows: [TopAppRow] {
         let total = monitor.totals.memoryTotal
-        return AppGrouping.sorted(monitor.apps.filter { monitor.showSystem || !$0.isSystem }, by: .cpu)
+        return AppGrouping.sorted(monitor.apps.filter { monitor.showSystem || !$0.isSystem }, by: monitor.panelSortKey)
             .prefix(Self.count)
             .map { app in
                 TopAppRow(id: app.id, app: app, name: AppInfo.name(for: app),

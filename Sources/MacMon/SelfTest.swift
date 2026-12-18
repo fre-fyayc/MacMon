@@ -101,6 +101,13 @@ enum SelfTest {
             try? await Task.sleep(for: .seconds(monitor.interval + 1))
             check("the open panel updates live", StatusItemController.shared.panelShown && monitor.processTicks > panelStart,
                   "\(panelStart) -> \(monitor.processTicks)")
+            // S-014: the panel's sort is its own and is remembered.
+            let savedPanelSort = monitor.panelSortKey, windowSort = monitor.sortKey
+            monitor.panelSortKey = savedPanelSort == .cpu ? .memory : .cpu
+            check("the panel sort is remembered apart from the window's",
+                  UserDefaults.standard.string(forKey: "panelSortKey") == monitor.panelSortKey.rawValue
+                    && monitor.sortKey == windowSort)
+            monitor.panelSortKey = savedPanelSort
             StatusItemController.shared.togglePanel()
             try? await Task.sleep(for: .seconds(0.5))
             let panelEnd = monitor.processTicks

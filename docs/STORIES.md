@@ -230,7 +230,7 @@ Acceptance:
 UX:
 - Flow: click CPU or Memory in the control next to "Top Apps" -> the rows re-sort at once. Remembered across launches, separate from the window's Sort by.
 - Words: "CPU", "Memory"; VoiceOver "Sort top apps by".
-Status: todo
+Status: done
 
 ### S-015 Show a sparkline in the menu bar instead of a number
 As the user, I can choose a tiny CPU graph of the last 30 ticks instead of the number.

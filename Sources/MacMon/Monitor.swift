@@ -27,6 +27,11 @@ final class Monitor {
         }
     }
 
+    /// S-014: how the menu bar panel sorts its top apps; separate from the window.
+    var panelSortKey: SortKey = SortKey(rawValue: UserDefaults.standard.string(forKey: "panelSortKey") ?? "") ?? .cpu {
+        didSet { UserDefaults.standard.set(panelSortKey.rawValue, forKey: "panelSortKey") }
+    }
+
     /// S-012: whether the System row is in the list. Totals count it either way.
     var showSystem: Bool = UserDefaults.standard.object(forKey: "showSystem") as? Bool ?? true {
         didSet { UserDefaults.standard.set(showSystem, forKey: "showSystem") }

@@ -24,6 +24,7 @@ Acceptance:
   shows 0 % on its first tick, never a spike.
 - [unit] A pid that exits between list and read is skipped without an error.
 - [unit] Sample buffers are reused between ticks (no growth over 1,000 ticks in a test).
+- [unit] Processes owned by root or other users can't be read without admin rights (`ps`/`top` are setuid root). MacMon skips them and gives the System row the CPU that is left over: total CPU minus every readable process. Its tooltip says "Includes processes MacMon can't read without admin rights." (Found 2026-12-18: about 180 of 551 processes are owned by root or other users.)
 - [manual] With the window open at a 2 s refresh, MacMon uses under 1 % CPU and under 40 MB of memory in Activity Monitor.
 Status: todo
 

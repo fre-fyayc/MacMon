@@ -1,0 +1,87 @@
+import Darwin
+import Testing
+@testable import MacMonKit
+
+// MARK: - S-002 grouping
+
+@Test("Outermost app bundle", arguments: [
+    ("/Applications/Safari.app/Contents/MacOS/Safari", "/Applications/Safari.app"),
+    ("/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)",
+     "/Applications/Google Chrome.app"),
+    ("/usr/sbin/cfprefsd", nil),
+    ("", nil),
+])
+func outermostBundle(_ path: String, expected: String?) {
+    #expect(AppGrouping.bundlePath(for: path) == expected)
+}
+
+private func p(_ pid: Int32, parent: Int32 = 1, responsible: Int32? = nil, _ path: String,
+               cpu: Double? = 1, mem: UInt64 = 100) -> ProcessSample {
+    ProcessSample(pid: pid, parentPID: parent, responsiblePID: responsible ?? pid,
+                  name: String(path.split(separator: "/").last ?? ""), path: path,
+                  cpuPercent: cpu, memory: mem)
+}
+
+@Test func groupsHelpersResponsibleAndChildren() {
+    let samples = [
+        p(10, "/Applications/Safari.app/Contents/MacOS/Safari", cpu: 5, mem: 500),
+        // Web content: no .app in its path, but Safari is responsible.
+        p(11, responsible: 10, "/System/Library/Frameworks/WebKit.framework/XPCServices/com.apple.WebKit.WebContent.xpc/Contents/MacOS/com.apple.WebKit.WebContent", cpu: 20, mem: 1_000),
+        p(20, "/Applications/Xcode.app/Contents/MacOS/Xcode", cpu: 2, mem: 300),
+        // A command line child of Xcode.
+        p(21, parent: 20, "/usr/bin/clang", cpu: 50, mem: 200),
+        p(30, "/usr/sbin/cfprefsd", cpu: nil, mem: 10),
+    ]
+    let groups = AppGrouping.group(samples, sortedBy: .cpu)
+    #expect(groups.map(\.name) == ["Xcode", "Safari", "System"])
+    #expect(groups[0].cpuPercent == 52)
+    #expect(groups[0].memory == 500)
+    #expect(groups[1].processes.map(\.pid) == [11, 10])
+    #expect(groups[2].isSystem && groups[2].cpuPercent == nil)
+
+    let byMemory = AppGrouping.group(samples, sortedBy: .memory)
+    #expect(byMemory.map(\.name) == ["Safari", "Xcode", "System"])
+}
+
+// MARK: - S-001 sampler on the real system
+
+@Test func samplerSeesThisProcess() throws {
+    let sampler = ProcessSampler()
+    let me = getpid()
+    let first = sampler.sample()
+    let firstMe = try #require(first.first { $0.pid == me })
+    #expect(firstMe.cpuPercent == nil, "first tick has no CPU yet")
+    #expect(firstMe.memory > 1_000_000)
+    #expect(first.count > 50)
+
+    // Burn a little CPU so the second tick has something to see.
+    var x = 0.0
+    for i in 0..<3_000_000 { x += sin(Double(i)) }
+    #expect(x != 0.123)
+
+    let second = sampler.sample()
+    let secondMe = try #require(second.first { $0.pid == me })
+    let cpu = try #require(secondMe.cpuPercent)
+    #expect(cpu > 0 && cpu <= 100)
+}
+
+@Test func samplerReadsMostProcessesAndStaysBounded() {
+    let sampler = ProcessSampler()
+    for _ in 0..<50 { _ = sampler.sample() }
+    let samples = sampler.sample()
+    // Root processes may be unreadable for a normal user; report how many.
+    print("read \(samples.count) processes, \(sampler.unreadableCount) unreadable")
+    #expect(samples.count > 50)
+    #expect(samples.allSatisfy { ($0.cpuPercent ?? 0) <= 100 })
+}
+
+@Test func systemTotals() {
+    let s = SystemSampler()
+    let first = s.sample()
+    #expect(first.cpuPercent == nil)
+    #expect(first.memoryTotal > 1 << 30)
+    #expect(first.memoryUsed > 0 && first.memoryUsed <= first.memoryTotal)
+    usleep(200_000)
+    let cpu = s.cpuPercent()
+    #expect(cpu != nil && cpu! >= 0 && cpu! <= 100)
+}

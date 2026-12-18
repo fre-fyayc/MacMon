@@ -35,3 +35,9 @@ Symptom: the `systemTotals` unit test failed about 1 run in 5: no CPU reading af
 Cause: the kernel adds `HOST_CPU_LOAD_INFO` ticks up in batches; for up to ~0.6 s the counters don't move, and the sampler returned nil. The counters are also 32-bit and wrap after weeks of uptime, which the old `total > lastTotal` check turned into nil forever-ish.
 Fix: wrapping subtraction on UInt32, and keep the last reading when no tick moved.
 Rule: deltas of kernel counters use wrapping math on their real width, and "no change yet" keeps the last value.
+
+## 2026-12-18 Menu bar panel ignored Escape and outside clicks
+Symptom: with another app in front, the panel stayed open on Escape and on a click elsewhere; only a second click on the menu bar item closed it.
+Cause: since macOS 14 `NSApp.activate()` is a request. The app in front kept the keyboard, so Escape went to it, and a transient popover in an app that never became active hears no outside click.
+Fix: `NSApp.activate(ignoringOtherApps: true)` when the panel opens, plus MacMon closes the panel itself on a click in another app (global mouse monitor), on Escape (local monitor), and when it loses focus.
+Rule: a menu bar panel never relies on activation alone to close; check it with another app in front.

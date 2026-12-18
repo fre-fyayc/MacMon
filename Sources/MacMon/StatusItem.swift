@@ -83,9 +83,68 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         monitor.panelOpen = true
-        // Keys (Escape, ⌘O) go to the panel even while MacMon has no Dock icon.
-        NSApp.activate()
+        // Plain activate() is only a request since macOS 14, and the app in
+        // front often keeps the keyboard: Escape then went to that app.
+        NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        panelWindow?.makeKey()
+        watchForDismiss()
+    }
+
+    // macOS may refuse to activate MacMon (another app keeps focus). Then a
+    // transient popover never hears about clicks outside it or Escape, and
+    // stays open. So MacMon closes it itself:
+    // - a click in another app (a global monitor; mouse clicks need no permission),
+    // - Escape, or a click outside the panel within MacMon,
+    // - MacMon losing focus.
+    private var eventMonitors: [Any] = []
+    private var resignToken: NSObjectProtocol?
+
+    private func watchForDismiss() {
+        stopWatchingForDismiss()
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown], handler: { _ in
+            MainActor.assumeIsolated { StatusItemController.shared.closePanel() }
+        }) {
+            eventMonitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown], handler: { event in
+            nonisolated(unsafe) let event = event
+            let keep = MainActor.assumeIsolated { StatusItemController.shared.keepsEvent(event) }
+            return keep ? event : nil
+        }) {
+            eventMonitors.append(local)
+        }
+        resignToken = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { StatusItemController.shared.closePanel() }
+        }
+    }
+
+    private func stopWatchingForDismiss() {
+        eventMonitors.forEach(NSEvent.removeMonitor)
+        eventMonitors.removeAll()
+        if let resignToken { NotificationCenter.default.removeObserver(resignToken) }
+        resignToken = nil
+    }
+
+    /// Escape closes the panel (and is used up). A click in one of MacMon's
+    /// normal windows, like the main window, closes it too.
+    private func keepsEvent(_ event: NSEvent) -> Bool {
+        guard popover.isShown else { return true }
+        if event.type == .keyDown {
+            guard event.keyCode == 53 else { return true }
+            closePanel()
+            return false
+        }
+        if let window = event.window, window !== panelWindow, window.level == .normal {
+            closePanel()
+        }
+        return true
+    }
+
+    func closePanel() {
+        if popover.isShown { popover.performClose(nil) }
     }
 
     /// Snapshot mode: light or dark. Otherwise the panel follows the menu bar.
@@ -98,6 +157,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     var panelWindow: NSWindow? { popover.contentViewController?.view.window }
 
     func popoverDidClose(_ notification: Notification) {
+        stopWatchingForDismiss()
         monitor?.panelOpen = false
         popover.contentViewController = nil
     }
